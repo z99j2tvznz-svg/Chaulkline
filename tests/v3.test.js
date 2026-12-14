@@ -34,7 +34,10 @@ async function run(rot, viewport, sway, strokeTest) {
     const st = await page.evaluate(() => { const A = window.__v3.A, D = window.__v3.DBG; return { balls: A.tk.balls().map(b => ({ key: b.key, num: b.num, sure: b.sure, state: b.state })), shots: A.tk.S.shots.length, phase: A.tk.S.phase,
       threads: DET.threads(), ep: DET.ep, hands: A.tk.S.events.filter(e => e.k === 'hands').length, steady: D.ev.filter(e => e.k === 'steady').map(e => e.shift) }; });
     assert.ok(st.threads > 1, 'finder threads: ' + st.threads); assert.strictEqual(st.ep, 'wasm');
-    if (sway) { assert.ok(st.steady.some(s => Math.abs(s[0]) >= 4), 'the outline followed the sway: ' + JSON.stringify(st.steady)); assert.strictEqual(st.hands, 0); assert.ok(st.balls.every(b => b.state === 'rest'), 'balls rest while the phone sways'); }
+    // V3.26: the follower runs on the watcher's frames with the tracker's balls, without errors
+    const fol = await page.evaluate(() => ({ n: window.__v3.DBG.ev.filter(e => e.k === 'watch').map(e => e.folN || 0), errs: window.__v3.DBG.ev.filter(e => e.k === 'error' && /follow/.test(e.m)).map(e => e.m) }));
+    assert.deepStrictEqual(fol.errs, []); assert.ok(Math.max(0, ...fol.n) >= 5, 'balls followed: ' + JSON.stringify(fol.n));
+    if (sway) { assert.ok(st.steady.some(s => Math.abs(s[0]) >= 4), 'the outline followed the sway: ' + JSON.stringify(st.steady)); assert.strictEqual(st.hands, 0); assert.ok(st.balls.every(b => b.state === 'rest'), 'balls rest while the phone sways: ' + JSON.stringify(st.balls.filter(b => b.state !== 'rest'))); }
     assert.ok(st.balls.length >= 7, 'balls on the table: ' + st.balls.length);
     assert.ok(st.balls.some(b => b.num === 0 && b.sure), 'the cue ball is named');
     // (3, was 4: the bunched balls on this 1280 px photo read near the naming cut, and the outline set on the rail diamonds

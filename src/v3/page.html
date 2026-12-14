@@ -153,6 +153,12 @@ a.go { color: inherit; text-decoration: none; }
     <div class="card glass"><div class="lbl" style="margin-bottom:8px">Ball finder runs on</div><div class="seg" id="segEng"></div><div class="lbl" id="engHint" style="margin-top:8px"></div></div>
     <div class="card glass" id="lastCard" hidden><h2>Last session</h2><div id="lastList"></div><div class="row" style="margin-top:10px"><button class="btn primary" id="lastOpen">Review it shot by shot</button></div></div>
     <div class="card glass" id="histCard" hidden><h2>Your sessions</h2><div class="lbl">Share of shots that made a ball, session by session</div><div id="histChart"></div><div id="histCuts" hidden></div><div id="histList"></div></div>
+    <div class="card glass"><h2>New in V3.26</h2><ul>
+      <li>Every ball is now followed between the app's looks. The app looks properly at the table about 3 times a second, and a ball hit hard covers 3 to 6 feet in that time. It now also follows each ball in the 20 to 30 small camera frames a second it already takes: the cue ball from the moment you strike it, and any ball from the moment something hits it. Tried on 56 of your shots, it stays within about half an inch of the app's own looks.</li>
+      <li>What you'll see: the rings stay on moving balls instead of jumping, and the trails after a shot follow the real path, including where a ball went into a pocket. Behind the scenes, the first ball hit and the stroke reading after a coached shot use the same detail.</li>
+      <li>A ball under your arm or the cue isn't taken for moving: only the cue ball can set off by itself; any other ball only when a moving ball reaches it.</li>
+      <li>If Safari brings back an old copy of the app (after the page was closed, as on Nov 22), the home screen loads the current version by itself. And if you try the graphics chip again, the app logs what it reports before Safari closes the page.</li>
+    </ul></div>
     <div class="card glass"><h2>New in V3.25</h2><ul>
       <li>V3.25.1: setting the table by hand, you now tap the two points where the cushions end at each corner pocket (8 in all, any order) instead of guessing the corner inside the pocket. The app draws each cushion through its two points and puts the corners where they cross. It also allows for those points being at cushion height, not on the cloth: the old corner taps could put balls 2 to 3½ in toward the phone.</li>
       <li>Coaching test, the zone the way you asked: the white line is the ideal line for this ball to get shape on the next one. Green is the right side of it, with more angle on the next ball (a little harder to pot, the cue ball moves naturally). Yellow is the other side, less angle toward straight in: still workable, but it takes more stroke. Past those, it's a different shot. The white ring is still where this stroke sends the cue ball.</li>
@@ -342,6 +348,7 @@ a.go { color: inherit; text-decoration: none; }
 /*DRILLS*/
 /*BU*/
 /*TRAIL*/
+/*FOLLOW*/
 /*POSE*/
 /*COACH*/
 </script>

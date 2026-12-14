@@ -2205,3 +2205,57 @@ scoreboard. (A 10:48 session came as part 2 of 2; part 1 still to come.)
   - The aim trainer's test failed about one run in two, before and after this build. Its sliver band sometimes dealt a
     68° cut from 3-4 ft with a potting window under 0.05°, which no one can aim. makeShot now skips shots with a window
     under 0.1° (5 runs of the test clean).
+- V3.26.0 (owner, Dec 14: follow the cue ball between looks, and every ball, or any ball seen to move):
+  - Why: on the processor Safari gives the finder about 3 looks a second (Nov 17 22:50: 276 ms a look). A hard-hit ball
+    covers 3-6 ft between looks, which is the root of gappy trails, a missed first hit, the after-shot reading's
+    speed/follow ambiguity and the nonsense "came off at" angles. The watcher already takes every camera frame (20-30 a
+    second) at 320 px across, where a ball is a disc of radius 3-4 px.
+  - src/v3/follow.js (FOLLOW), pure, on RGBA arrays:
+    - Pixel weight = distance from the cloth's colour (0 at 40 RGB, 1 at 110) × (0.3 + 0.7 × closeness to the ball's
+      own colour). The colour is the mean of the ball's non-cloth pixels while resting, taken from the same small frames.
+      Weight is cut to a quarter off the cloth.
+    - A candidate is scored by its disc's mean weight (box, half side 0.8r) minus 0.6 × the ring round it (out to 2.2r),
+      so a hand or an arm doesn't pass for a ball. It loses 0.15 × distance from the prediction / window, and 0.25 on a
+      resting ball's disc. The centre is the weighted middle of the best disc.
+    - The window is 2.2r + 0.8 × speed × dt round the prediction (1.3 × in the first quarter second after setting off),
+      plus 0.6r at rest.
+    - A resting ball not found at its spot: if it is the cue ball, or a moving ball's path since the last frame passed
+      within 2.5 radii of it, it is searched for all round, out to 64 px and away from its spot (launch). Otherwise it is
+      covered and stays put.
+    - A moving ball not found is searched for ahead along its way, out to 2.5 × its last step (more after each missed
+      frame), with a lower bar for a blurred streak. After 6 missed frames it is dropped until a look re-anchors it.
+    - Moving once 1.2r from its rest spot; resting again after a quarter second under 0.4r a frame.
+  - Tried on all 56 shot clips of Nov 17 22:50 and Nov 22 22:27 (15 fps, the clips keep every other frame), started
+    from the tracker's balls at the shot's start and never re-anchored:
+    - Moving balls against the finder's looks (the look's frame time = logged time − findMs − readMs): median 0.8 / 0.6
+      in, p90 2.1 / 2.7 in.
+    - 10 balls followed moving that the finder's before/after did not have: 8 were real (7 into pockets, called late or
+      tapped in by the owner; Nov 17 shot 9: the 4, tapped 13 s later).
+    - Misses were mostly slow kisses at a clip's end, plus a few spells on a wrong blob, which the looks correct in the
+      app (two looks running more than 4r apart re-anchor it).
+  - The steps that got there:
+    - The launch search found the struck cue ball (shot 13).
+    - The ring term stopped the launch grabbing the bridge hand (shot 22).
+    - The contact rule stopped a resting ball being carried off along an arm (shot 19: the 9).
+    - The ahead-along-its-way search kept a hard-struck, blurred cue ball (shot 24: 20-40 px a frame).
+    - Excluding moving balls from a resting ball's launch search was tried and dropped: it lost struck balls at contact
+      (shots 3, 8).
+  - Browser test on two trimmed clips (tests/fixtures/v3/follow): shot 24 (cue ball, the 6 and later the 8; median
+    0.4 in) and shot 19 (cue ball and the 2 into the corner; the 9 under the arm never moves; median 0.36 in).
+  - In the app (FOL):
+    - Started with the watcher (cloth mask and middle from A.cam). Runs on each watcher frame, about 1-3 ms; the watch
+      log line gains fol (ms) and folN.
+    - folLook at each finder look: adds new balls, re-anchors lost ones and resting ones off by 0.6r, drops gone ones.
+      Moving balls are left alone unless two looks running are more than 4r away.
+    - pathLook uses the follower's places for a ball it saw set off (from 0.15 s before), keeping the rest point first.
+    - folFirst gives the first ball set off after the cue ball. It is used when the tracker has none (sh.firstFol),
+      for the trail's hit point and the coaching's lowestFirst.
+    - The rings of moving balls are drawn where the follower last saw them (within 0.12 s).
+    - A 'follow' event at each shot's end: the first ball, and each ball set off with when, how many places, where it
+      was lost and the pocket there.
+    - The tracker's own calls (made, pockets) are unchanged; the follower's pocket evidence is logged to compare first.
+  - Graphics chip: detect.js hands the WebGPU device's lost promise and uncaptured errors to DET.onGpu → dbg('gpu'),
+    plus a 'device' line with its buffer limits (ORT 1.29 sets env.webgpu.device).
+  - checkUpdate: on the home screen, with nothing running, a newer version found reloads at once to
+    ?v=<version> (past a cached copy), once per version (sessionStorage). Nov 22 22:27 came back as V3.21.0 after
+    Safari closed the page.

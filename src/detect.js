@@ -4,7 +4,8 @@
 // "Challenger B"), a small network on a 40 x 40 crop of 3.2 ball radii: right 97% of the time when sure, and the 9 is no
 // longer read as the cue ball on the test pictures (0 of 210, the old reader 120). Both need window.ort (vendor/ort).
 const DET = (() => {
-  const VERSION = 'det 6'; // pages check this, so a copy of this file Safari kept from before cannot be mixed with a newer page
+  const VERSION = 'det 6';
+  let onGpu = null; const gpuSay = m => { try { if (onGpu) onGpu(m); } catch (e) { } }; // pages check this, so a copy of this file Safari kept from before cannot be mixed with a newer page
   // reader v3 (V3.9.0): the cue ball, 1-15 and not a ball; the same network as v2, taught the stripes 10-15 on the owner's
   // 15-ball sessions of Nov 8 (models/README.md)
   const CLASSES = ['cue'].concat(Array.from({ length: 15 }, (_, i) => String(i + 1)), ['not a ball']);
@@ -55,6 +56,12 @@ const DET = (() => {
     let find = null, ep = null;
     for (const e of eps) { try { find = await ort.InferenceSession.create(fb, so(e)); ep = e; break; } catch (err) { if (e === eps[eps.length - 1]) throw err; } }
     st.find = find; st.ep = ep; st.w = opts.finder.w; st.h = opts.finder.h; st.fixed = !!opts.finder.fixed;
+    // (V3.26, Nov 22 22:27: on the graphics chip Safari closed the page after 30 s with nothing logged. What the chip says
+    // before that, a lost device and its reason or an error it did not throw, goes to DET.onGpu for the debug log)
+    if (ep === 'webgpu') { try { const dev = await Promise.resolve(ort.env.webgpu && ort.env.webgpu.device); if (dev && dev !== st.gpuDev) { st.gpuDev = dev;
+      if (dev.lost && dev.lost.then) dev.lost.then(i => gpuSay({ k: 'lost', reason: i && i.reason || null, m: String(i && i.message || '').slice(0, 200) }));
+      if (dev.addEventListener) dev.addEventListener('uncapturederror', e => gpuSay({ k: 'error', m: String(e && e.error && e.error.message || e).slice(0, 200) }));
+      gpuSay({ k: 'device', maxBuffer: dev.limits ? dev.limits.maxBufferSize : null, maxStorage: dev.limits ? dev.limits.maxStorageBufferBindingSize : null }); } } catch (e) { gpuSay({ k: 'no device', m: String(e && e.message || e).slice(0, 120) }); } }
     if (!st.read) st.read = await ort.InferenceSession.create(rb, { executionProviders: ['wasm'] }); // tiny: the CPU is fast enough and avoids a GPU round trip
     return { ep, w: st.w, h: st.h };
   }
@@ -182,7 +189,7 @@ const DET = (() => {
     const data = o.data.slice ? o.data.slice() : o.data; if (o.dispose) o.dispose();
     return { data, N: o.dims[2], back: (u, v) => [(u - left) / k, (v - top) / k] };
   }
-  return { VERSION, threads, prefetch, load, setSize, find, read, letterbox, crop, resize, colours, pickShape, SHAPES, CLASSES, loadPose, pose, get poseReady() { return !!poseSess; }, get ep() { return st.ep; }, get size() { return [st.w, st.h]; }, get fixed() { return st.fixed; } };
+  return { VERSION, threads, prefetch, load, setSize, find, read, letterbox, crop, resize, colours, pickShape, SHAPES, CLASSES, loadPose, pose, get poseReady() { return !!poseSess; }, get ep() { return st.ep; }, set onGpu(f) { onGpu = f; }, get size() { return [st.w, st.h]; }, get fixed() { return st.fixed; } };
 })();
 if (typeof window !== 'undefined') window.DET = DET;
 if (typeof module !== 'undefined') module.exports = { DET };

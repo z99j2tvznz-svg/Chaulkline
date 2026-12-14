@@ -2,7 +2,7 @@
 // Watch: find the table, then every look runs the ball finder on the table strip, maps the balls to table inches and
 // hands them to the tracker (src/track.js), which keeps each ball's name and calls the shots. The screen shows what the
 // tracker knows; a tap on a ball renames it. Everything is written to the debug log for Save debug.
-const VERSION = 'V3.25.1';
+const VERSION = 'V3.26.0';
 const $ = s => document.querySelector(s);
 const KEY = 'chalkline.v3', BASE = new URL('./', location.href).href;
 const BALLCOL = ['#f4f1e8', '#e8c11d', '#2a52c9', '#d03a2f', '#6a3fa0', '#e8782a', '#1f8a4c', '#8c2433', '#16181b', '#e8c11d', '#2a52c9', '#d03a2f', '#6a3fa0', '#e8782a', '#1f8a4c', '#8c2433'];
@@ -142,10 +142,16 @@ const newer = (a, b) => { const x = verNum(a), y = verNum(b); for (let i = 0; i 
 async function checkUpdate() {
   if (Date.now() - UPD_T < 60000) return; UPD_T = Date.now();
   try { const t = await (await fetch('index.html?u=' + Date.now(), { cache: 'no-store' })).text(), m = t.match(/const VERSION = '([^']+)'/);
-    if (m && newer(m[1], VERSION)) { const b = $('#updBtn'); b.textContent = m[1] + ' is out: tap to load it'; b.hidden = false; dbg('update_seen', { v: m[1] }); }
+    if (m && newer(m[1], VERSION)) { const b = $('#updBtn'); b.textContent = m[1] + ' is out: tap to load it'; b.hidden = false; dbg('update_seen', { v: m[1] });
+      // (V3.26, Nov 22 22:27: after Safari closed the page it came back as a copy from Nov 13, V3.21.0, and ten minutes were
+      // played on it. On the home screen, nothing running, the new one is loaded at once, past any cached copy; once per
+      // version, so a copy that will not update does not loop)
+      let tried = null; try { tried = sessionStorage.getItem('chalk.reloadFor'); } catch (e) { }
+      if (A.phase === 'home' && !A.live && tried !== m[1]) { try { sessionStorage.setItem('chalk.reloadFor', m[1]); } catch (e) { } location.replace(location.pathname + '?v=' + encodeURIComponent(m[1])); } }
   } catch (e) { }
 }
 $('#updBtn').onclick = () => location.reload();
+DET.onGpu = m => dbg('gpu', m);
 function renderHome() {
   checkUpdate();
   $('#verTag').textContent = VERSION;
@@ -516,6 +522,7 @@ async function look() {
   const read = true; await DET.read(A.fctx, on, tk.O.ids);
   const t2 = performance.now(), before = tk.S.phase;
   tk.update(t, on, { read, empty: emptyAt });
+  try { folLook(t); } catch (e) { if (!FOL.err) { FOL.err = 1; dbg('error', { m: 'follow look ' + String(e && e.message || e).slice(0, 120) }); } }
   if (A.mode === 'coach') coachLook();
   for (const n of tk.S.notes.splice(0)) onLateMade(n);
   pathLook();
@@ -610,6 +617,8 @@ function guessPockets(sh) {
 }
 function onShotEnd(sh) {
   guessPockets(sh);
+  // (V3.26: what the follower saw: the first ball hit when the tracker has none, and for the debug file)
+  try { const fs = folSummary(sh); if (fs) { sh.fol = fs; if (fs.first) sh.firstFol = fs.first.num; dbg('follow', Object.assign({ n: sh.n, tracker: sh.firstNum }, fs)); } } catch (e) { dbg('error', { m: 'follow sum ' + String(e && e.message || e).slice(0, 100) }); }
   A.pathClearAt = performance.now() + 1000; // (the shot ends 1.2 s after the balls rest: the paths go about 2 s after; owner, Nov 3)
   sh.paths = pathsRow(sh); const row = shotRow(sh); if (A.sess.rackOpen) { A.sess.rackOpen = false; if (A.sess.shots.length) A.sess.rack++; }
   A.sess.shots.push(Object.assign({ n: sh.n, rack: A.sess.rack, cue: sh.cueNum, first: sh.firstNum, made: row.made, scratch: sh.scratch, break: sh.break, t: Date.now() }, REVIEW.shotDetail(sh), STK.of.has(sh.n) ? { stroke: STK.of.get(sh.n) } : {}));
@@ -662,6 +671,9 @@ function pathLook() {
     if (!e) { const st = (sh.before || []).find(q => q.key === b.key); e = { num: b.num, pts: st && st.rx != null ? [{ t: sh.t0 - 1e-3, x: st.rx, y: st.ry }] : [] }; }
     const lastT = e.pts.length ? e.pts[e.pts.length - 1].t : sh.t0 - 1e-3;
     for (const q of b.hist || []) if (q.t > lastT + 1e-3) e.pts.push({ t: q.t, x: q.x, y: q.y });
+    // (V3.26: the follower's places when it saw this ball set off in the shot: 20 to 30 a second against the looks' 3,
+    // from the moment it set off, which the looks see a third of a second late)
+    const fp = folPath(b.key, sh.t0 - 1.2); if (fp) { const st = e.pts[0] && e.pts[0].t < fp[0].t ? [e.pts[0]] : []; e.pts = st.concat(fp); e.fol = true; }
     if (e.pts.length > 400) e.pts.splice(0, e.pts.length - 400);
     e.num = b.num; if (e.pts.length) PATH.set(b.key, e);
   }
@@ -676,7 +688,7 @@ function pathsRow(sh) { const o = [], th = trailHit(sh);
 // The cue ball's first hit, for its trail through what was not seen (TRAIL, V3.23): the tracker's first ball, else the
 // object ball seen moving first; where the cue ball met it (the ghost ball) and when that ball was first seen moving
 function trailHit(sh) {
-  if (!sh) return null; let key = sh.first;
+  if (!sh) return null; let key = sh.first; if (key == null && sh.fol && sh.fol.first) key = sh.fol.first.key;
   if (key == null) { let bt = Infinity; for (const [k, e] of PATH) { if (k === sh.cueKey || e.num === 0) continue; const st = (sh.before || []).find(q => q.key === k); if (!st || st.rx == null) continue;
     const t = TRAIL.movedAt([st.rx, st.ry], e.pts); if (t != null && t < bt) { bt = t; key = k; } } }
   if (key == null) return null; const st = (sh.before || []).find(q => q.key === key); if (!st || st.rx == null) return null;
@@ -830,7 +842,7 @@ function watchStart() {
   const k = W.box[2] / W.w, q = A.quad, inQ = (x, y) => { let s0 = 0; for (let i = 0; i < 4; i++) { const a = q[i], b = q[(i + 1) % 4], c = (b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0]); if (c !== 0) { if (s0 && Math.sign(c) !== s0) return false; s0 = Math.sign(c); } } return true; };
   W.mask = new Uint8Array((W.w * W.h) >> 1); W.nMask = 0;
   for (let i = 0, j = 0; i < W.w * W.h - 1; i += 2, j++) { const x = W.box[0] + ((i % W.w) + 0.5) * k, y = W.box[1] + (Math.floor(i / W.w) + 0.5) * k; if (inQ(x, y)) { W.mask[j] = 1; W.nMask++; } }
-  W.prev = null; W.ring = []; W.n = W.ms = W.nc = W.ch = 0; W.t1 = performance.now(); W.on = true;
+  W.prev = null; W.ring = []; W.n = W.ms = W.nc = W.ch = 0; W.t1 = performance.now(); W.on = true; folStart();
   dbg('watch_start', { box: W.box, size: [W.w, W.h], rvfc: !!vid.requestVideoFrameCallback });
   const next = () => { if (!W.on) return; if (vid.requestVideoFrameCallback) vid.requestVideoFrameCallback(frame); else requestAnimationFrame(frame); };
   const frame = () => { if (!A.live || A.phase !== 'run') { W.on = false; dbg('watch_stop', {}); return; } try { watchFrame(); } catch (e) { dbg('error', { m: 'watch ' + String(e && e.message || e).slice(0, 120) }); } next(); };
@@ -861,12 +873,84 @@ function watchFrame() {
   for (const c of W.clips) if (!c.done && t > c.until) clipEnd(c);
   W.clips = W.clips.filter(c => !c.done);
   try { strokeFrame(img, t); } catch (e) { if (!STK.err) { STK.err = 1; dbg('error', { m: 'stroke ' + String(e && e.message || e).slice(0, 120) }); } }
+  try { folFrame(img, t0 / 1000); } catch (e) { if (!FOL.err) { FOL.err = 1; dbg('error', { m: 'follow ' + String(e && e.message || e).slice(0, 120) }); } }
   W.n++; W.ms += performance.now() - t0; W.nc += fr.nc; W.ch += fr.ch;
   const now = performance.now();
   if (now - W.t1 >= 1000) { const ms = A.timing.length ? A.timing.reduce((a, x) => a + x, 0) / A.timing.length : 0;
-    dbg('watch', { fps: r1(W.n * 1000 / (now - W.t1)), ms: r1(W.ms / Math.max(1, W.n)), nc: r2(W.nc / Math.max(1, W.n)), ch: r2(W.ch / Math.max(1, W.n)), find: Math.round(ms) });
-    W.n = W.ms = W.nc = W.ch = 0; W.t1 = now; }
+    dbg('watch', { fps: r1(W.n * 1000 / (now - W.t1)), ms: r1(W.ms / Math.max(1, W.n)), nc: r2(W.nc / Math.max(1, W.n)), ch: r2(W.ch / Math.max(1, W.n)), find: Math.round(ms), fol: r1(FOL.ms / Math.max(1, FOL.n)), folN: FOL.S ? FOL.S.balls.size : 0 });
+    W.n = W.ms = W.nc = W.ch = 0; W.t1 = now; FOL.ms = FOL.n = 0; }
 }
+// ---------- following the balls between looks (V3.26, owner Dec 14; src/v3/follow.js) ----------
+// Every watcher frame (20 to 30 a second), each ball the tracker has is found again in the small picture: at rest where it
+// was, moving where its speed puts it. The tracker (the finder's looks, three a second) stays the authority on names and
+// resting places: at each look a ball the follower lost, or one resting where the follower does not have it, is put back
+// where the look found it, a new ball is added, a gone one dropped. A moving ball is left to the follower unless two looks
+// running find it more than four radii away (the follower on something else). Its places, turned back into table inches,
+// make each ball's path in the shot (trails, the debug file, the stroke read back after a coached shot), the first ball the
+// cue ball hit, and the rings round moving balls between looks.
+// Tried on the 56 shot clips of Nov 17 22:50 and Nov 22 22:27 (15 frames a second there, the clips keep every other frame):
+// moving balls within 0.6 to 0.8 in of the finder's looks (median; 90% within 2.1 to 2.7 in), every shot's moving balls
+// found but a few slow kisses at the clips' ends, and 8 of the 10 balls it saw move that the finder's looks did not were
+// real: 7 into pockets that the app called late or the owner tapped in (Nov 17 shot 9).
+const FOL = { S: null, mask: null, inner: null, k: 1, last: null, n: 0, ms: 0, err: 0, lastT: 0 };
+function folStart() {
+  const W = WATCH; FOL.k = W.w / W.box[2]; FOL.S = null; FOL.last = null;
+  // the cloth in the small picture, pixel by pixel (an inch and a half spare round it, a ball at a cushion), and its middle
+  // (4 in in from the cushions) for the cloth's colour
+  const m = new Uint8Array(W.w * W.h), inner = new Uint8Array(W.w * W.h), L = A.P.L, Wd = A.P.W;
+  for (let y = 0; y < W.h; y++) for (let x = 0; x < W.w; x++) { const q = A.cam.unproj(W.box[0] + (x + 0.5) / FOL.k, W.box[1] + (y + 0.5) / FOL.k, 0), i = y * W.w + x;
+    if (q[0] > -1.5 && q[0] < L + 1.5 && q[1] > -1.5 && q[1] < Wd + 1.5) m[i] = 1; if (q[0] > 4 && q[0] < L - 4 && q[1] > 4 && q[1] < Wd - 4) inner[i] = 1; }
+  FOL.mask = m; FOL.inner = inner;
+}
+const folBz = () => A.ballZ != null ? A.ballZ : BALL_Z0;
+const folToSmall = (x, y) => { const W = WATCH, p = A.cam.proj(x, y, folBz()); return [(p[0] - W.box[0]) * FOL.k, (p[1] - W.box[1]) * FOL.k]; };
+const folToTable = (u, v) => { const W = WATCH; return A.cam.unproj(W.box[0] + u / FOL.k, W.box[1] + v / FOL.k, folBz()); };
+function folFrame(img, t) {
+  if (!FOL.mask || !A.cam) return;
+  // (every other frame while nothing moves, 15 a second as the owner's clips it was tried on: enough to catch the cue ball
+  // struck; every frame once anything is moving. Half the work while the table is still, for the phone's battery and heat)
+  FOL.fc = (FOL.fc || 0) + 1; if (FOL.S && FOL.fc % 2 && ![...FOL.S.balls.values()].some(b => b.moving && !b.lost)) return;
+  const t0 = performance.now();
+  if (!FOL.S) FOL.S = FOLLOW.create(FOLLOW.clothOf(img, FOL.inner));
+  FOL.last = img; FOL.lastT = t; FOLLOW.frame(FOL.S, img, t, { mask: FOL.mask });
+  FOL.n++; FOL.ms += performance.now() - t0;
+}
+// at each finder look: the tracker's balls into the follower (see above)
+function folLook(t) {
+  const S = FOL.S, tk = A.tk; if (!S || !tk || !A.cam) return; const keys = new Set();
+  for (const b of tk.balls()) {
+    if (b.state === 'hidden') { keys.add(b.key); continue; } keys.add(b.key);
+    const p = folToSmall(b.x, b.y), q = folToSmall(b.x + A.P.R, b.y), r = Math.max(1.5, Math.hypot(q[0] - p[0], q[1] - p[1])), f = S.balls.get(b.key);
+    if (!f) { if (b.state === 'rest' || b.state === 'still' || b.state == null) FOLLOW.add(S, b.key, b.num, p[0], p[1], r, t, FOL.last); continue; }
+    f.num = b.num; f.r = r; const d = Math.hypot(f.x - p[0], f.y - p[1]);
+    if (f.lost) { FOLLOW.anchor(S, b.key, b.num, p[0], p[1], t, FOL.last); f.t = FOL.lastT || t; f.dis = 0; continue; }
+    if (!f.moving) { if (b.state !== 'moving' && d > 0.6 * r) FOLLOW.anchor(S, b.key, b.num, p[0], p[1], t, FOL.last); continue; }
+    f.dis = d > 4 * r ? (f.dis || 0) + 1 : 0; if (f.dis >= 2) { FOLLOW.anchor(S, b.key, b.num, p[0], p[1], t, null); f.dis = 0; dbgOnce('fol_reset', 2000, { key: b.key, num: b.num }); }
+  }
+  for (const k of [...S.balls.keys()]) if (!keys.has(k)) S.balls.delete(k);
+}
+// a ball's followed places from t0 on, in table inches ({ t, x, y }), when the follower saw it set off then; else null
+function folPath(key, t0) {
+  const f = FOL.S && FOL.S.balls.get(key); if (!f || f.movedT == null || f.movedT < t0) return null;
+  const from = f.movedT - 0.15, out = []; for (const q of f.hist) { if (q.t < from) continue; const p = folToTable(q.x, q.y); out.push({ t: q.t, x: p[0], y: p[1] }); }
+  return out.length >= 3 ? out : null;
+}
+// the first ball the cue ball set moving in a shot (the follower's: the first to set off after the cue ball did)
+function folFirst(sh) {
+  const S = FOL.S; if (!S || !sh) return null; const cue = S.balls.get(sh.cueKey); if (!cue || cue.movedT == null || cue.movedT < sh.t0 - 1.2) return null; let best = null;
+  for (const f of S.balls.values()) if (f !== cue && f.movedT != null && f.movedT >= cue.movedT - 0.02 && f.movedT <= sh.t0 + 6 && (!best || f.movedT < best.movedT)) best = f;
+  return best ? { key: best.key, num: best.num, dt: r2(best.movedT - cue.movedT) } : null;
+}
+// what the follower saw in the shot, for the debug file: each ball that set off (when, from the shot's start; how many
+// places; lost where, and the pocket there when within its mouth and 3 in)
+function folSummary(sh) {
+  const S = FOL.S; if (!S || !sh) return null; const out = [];
+  for (const f of S.balls.values()) { if (f.movedT == null || f.movedT < sh.t0 - 1.2) continue; const h = f.hist.filter(q => q.t >= f.movedT - 0.15), e = h.length ? folToTable(h[h.length - 1].x, h[h.length - 1].y) : null;
+    const pk = f.lost && e ? A.P.pockets.findIndex(k => Math.hypot(k.x - e[0], k.y - e[1]) < k.r + 3) : -1;
+    out.push({ key: f.key, num: f.num, at: r2(f.movedT - sh.t0), n: h.length, end: e && e.map(r1), lost: !!f.lost, pocket: pk >= 0 ? pk : undefined }); }
+  return { first: folFirst(sh), balls: out };
+}
+
 // ---------- drills (V3.6, see src/v3/drills.js) ----------
 // diamonds as the phone sees the table (from the left end, from the near rail) to table inches
 function viewXY(dx, dy) {
@@ -1583,7 +1667,7 @@ function coachShotEnd(sh, row, row1) {
   const p = st.plan, cueAfter = (sh.after || []).find(b => b.key === sh.cueKey) || (sh.after || []).find(b => b.num === 0);
   const madeA = row.made.find(m => m.num === p.A.n), at = cueAfter ? [cueAfter.rx != null ? cueAfter.rx : cueAfter.x, cueAfter.ry != null ? cueAfter.ry : cueAfter.y] : null;
   // (V3.25: where it stopped against the zone's fan, green or yellow side; the grid's band, cell, for the next shot's %)
-  const c = { An: p.A.n, order: p.order, plan: { A: p.A.pocket, B: p.B && p.B.pocket, C: p.C && p.C.pocket }, lowestFirst: sh.firstNum == null ? null : sh.firstNum === p.A.n, madeA: !!madeA, pocketA: madeA ? madeA.pocket : null,
+  const c = { An: p.A.n, order: p.order, plan: { A: p.A.pocket, B: p.B && p.B.pocket, C: p.C && p.C.pocket }, lowestFirst: (sh.firstNum != null ? sh.firstNum : sh.firstFol) == null ? null : (sh.firstNum != null ? sh.firstNum : sh.firstFol) === p.A.n, madeA: !!madeA, pocketA: madeA ? madeA.pocket : null,
     cueAt: at && at.map(r1), zone: !!p.zoneFan, landed: at && p.zoneFan && madeA ? COACH.fanGrade(p.zoneFan, at[0], at[1]) || 'out' : null, cell: at && p.cells ? COACH.gradeAt(p, at[0], at[1]) : null, spot: p.spot && p.spot.map(r1), scratch: !!sh.scratch,
     stroke: p.path && p.path.stroke || null, shot: p.path && p.path.shot || null, make: p.path && p.path.make, next: p.path && p.path.next, rejected: CO.rejectedPlan === p };
   // the planned shot's geometry (for the player's own percentages later: cut, cue ball to object ball, object ball to pocket)
@@ -1950,7 +2034,10 @@ function drawBalls(c, S2, F) {
   const tk = A.tk, P = A.P, now = performance.now() / 1000, items = [];
   for (const b of tk.balls()) {
     let x = b.x, y = b.y;
-    if (b.state === 'moving') { const dt = Math.min(0.3, Math.max(0, now - tk.S.t)); x = Math.min(P.L - P.R, Math.max(P.R, x + b.vx * dt)); y = Math.min(P.W - P.R, Math.max(P.R, y + b.vy * dt)); }
+    // (V3.26: a ball the follower has moving, seen in the last tenth of a second: where it saw it, 20 to 30 times a second)
+    const f = FOL.S && b.state !== 'hidden' ? FOL.S.balls.get(b.key) : null;
+    if (f && f.moving && !f.lost && !f.miss && now - f.t < 0.12) { const q = folToTable(f.x, f.y); x = q[0]; y = q[1]; }
+    else if (b.state === 'moving') { const dt = Math.min(0.3, Math.max(0, now - tk.S.t)); x = Math.min(P.L - P.R, Math.max(P.R, x + b.vx * dt)); y = Math.min(P.W - P.R, Math.max(P.R, y + b.vy * dt)); }
     const s = S2(A.cam.proj(x, y, P.R)), r = Math.max(5, A.cam.ballRad(x, y, P.R, P.R) * F.k) + 1;
     const col = b.num == null ? 'rgba(234,241,244,.75)' : b.sure ? '#59d6e8' : '#ffb84d';
     const t = b.num == null ? '?' : (b.num === 0 ? 'Q' : String(b.num)) + (b.sure ? '' : '?');
