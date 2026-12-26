@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04 # Playwright 1.56 has no browser build for 26.04
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
