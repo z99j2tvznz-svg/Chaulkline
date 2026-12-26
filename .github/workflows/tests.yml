@@ -15,5 +15,6 @@ jobs:
         with:
           node-version: 22
       - run: npm install
+      - run: pip install pillow numpy
       - run: npx playwright install --with-deps chromium
       - run: npm test
