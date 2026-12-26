@@ -4,14 +4,14 @@
 // "Challenger B"), a small network on a 40 x 40 crop of 3.2 ball radii: right 97% of the time when sure, and the 9 is no
 // longer read as the cue ball on the test pictures (0 of 210, the old reader 120). Both need window.ort (vendor/ort).
 const DET = (() => {
-  const VERSION = 'det 6';
+  const VERSION = 'det 7';
   let onGpu = null; const gpuSay = m => { try { if (onGpu) onGpu(m); } catch (e) { } }; // pages check this, so a copy of this file Safari kept from before cannot be mixed with a newer page
   // reader v3 (V3.9.0): the cue ball, 1-15 and not a ball; the same network as v2, taught the stripes 10-15 on the owner's
   // 15-ball sessions of Nov 8 (models/README.md)
   const CLASSES = ['cue'].concat(Array.from({ length: 15 }, (_, i) => String(i + 1)), ['not a ball']);
   const NB = 16, READ_T = 1.21, NB_T = 0.5, P_T = 0.6; // reader temperature and decision rule (benchmark config)
   const FIND_T = 0.35, NMS_IOU = 0.7, SIDE = 40, CROP = 3.2; // finder threshold of the v0.4 baseline (results barely change 0.25-0.7)
-  const st = { find: null, read: null, ep: null, w: 0, h: 0, fixed: false, inCv: null, cropCv: null };
+  const st = { find: null, read: null, ep: null, w: 0, h: 0, fixed: false, inCv: null, cropCv: null, cap: false, inGpu: null, inT: null, dev: null, nBG: 0, nBuf: 0, bg0: 0, buf0: 0, nFind: 0 };
   // V3 finder shapes (models/v3, one shared weights file): about 550 thousand input pixels each, from a thin strip to 16:9.
   // The app crops the picture to the table and uses the shape closest to the crop's aspect (pickShape).
   const SHAPES = [[1568, 352], [1408, 384], [1280, 416], [1184, 448], [1088, 480], [1024, 544], [960, 544]];
@@ -53,15 +53,30 @@ const DET = (() => {
     const rb = await fetchBytes(opts.base + 'models/reader-v3.onnx');
     say('Starting the ball finder…');
     if (st.find && st.find.release) { try { await st.find.release(); } catch (e) { } }
-    let find = null, ep = null;
-    for (const e of eps) { try { find = await ort.InferenceSession.create(fb, so(e)); ep = e; break; } catch (err) { if (e === eps[eps.length - 1]) throw err; } }
-    st.find = find; st.ep = ep; st.w = opts.finder.w; st.h = opts.finder.h; st.fixed = !!opts.finder.fixed;
+    let find = null, ep = null, cap = false;
+    // On the graphics chip with a fixed-size finder, the run is set up once and replayed every look ("graph capture",
+    // V3.27). Without it the runtime makes 251 new GPU bind groups every look and Safari frees them only when its
+    // garbage collector gets round to it, so they piled up until iOS closed the page (Nov 22: about 125 looks).
+    // Measured in Chromium's software WebGPU: 251 a look without, 0 with, the same numbers out (onnxruntime #33750).
+    if (wantGpu && opts.finder.fixed && opts.capture !== false) {
+      try { find = await ort.InferenceSession.create(fb, Object.assign(so('webgpu'), { executionProviders: [{ name: 'webgpu', enableGraphCapture: true }], enableGraphCapture: true, preferredOutputLocation: 'gpu-buffer' })); ep = 'webgpu'; cap = true; }
+      catch (err) { gpuSay({ k: 'no capture', m: String(err && err.message || err).slice(0, 200) }); }
+    }
+    if (!find) for (const e of eps) { try { find = await ort.InferenceSession.create(fb, so(e)); ep = e; break; } catch (err) { if (e === eps[eps.length - 1]) throw err; } }
+    st.plain = cap ? () => ort.InferenceSession.create(fb, so('webgpu')) : null; // if a replayed run fails on the phone, start again without it
+    st.find = find; st.ep = ep; st.cap = cap; st.w = opts.finder.w; st.h = opts.finder.h; st.fixed = !!opts.finder.fixed;
+    if (st.inGpu) { try { st.inGpu.destroy(); } catch (e) { } st.inGpu = null; st.inT = null; }
     // (V3.26, Nov 22 22:27: on the graphics chip Safari closed the page after 30 s with nothing logged. What the chip says
     // before that, a lost device and its reason or an error it did not throw, goes to DET.onGpu for the debug log)
     if (ep === 'webgpu') { try { const dev = await Promise.resolve(ort.env.webgpu && ort.env.webgpu.device); if (dev && dev !== st.gpuDev) { st.gpuDev = dev;
       if (dev.lost && dev.lost.then) dev.lost.then(i => gpuSay({ k: 'lost', reason: i && i.reason || null, m: String(i && i.message || '').slice(0, 200) }));
       if (dev.addEventListener) dev.addEventListener('uncapturederror', e => gpuSay({ k: 'error', m: String(e && e.error && e.error.message || e).slice(0, 200) }));
-      gpuSay({ k: 'device', maxBuffer: dev.limits ? dev.limits.maxBufferSize : null, maxStorage: dev.limits ? dev.limits.maxStorageBufferBindingSize : null }); } } catch (e) { gpuSay({ k: 'no device', m: String(e && e.message || e).slice(0, 120) }); } }
+      // how many bind groups and buffers the runtime makes, so the debug log shows whether they still pile up
+      if (!st.counted && window.GPUDevice) { st.counted = true; const P = GPUDevice.prototype, bg = P.createBindGroup, cb = P.createBuffer;
+        P.createBindGroup = function () { st.nBG++; return bg.apply(this, arguments); }; P.createBuffer = function () { st.nBuf++; return cb.apply(this, arguments); }; }
+      gpuSay({ k: 'device', capture: cap, maxBuffer: dev.limits ? dev.limits.maxBufferSize : null, maxStorage: dev.limits ? dev.limits.maxStorageBufferBindingSize : null }); }
+      if (cap) { st.dev = dev; const n = 3 * st.w * st.h; st.inGpu = dev.createBuffer({ size: n * 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST | GPUBufferUsage.COPY_SRC });
+        st.inT = ort.Tensor.fromGpuBuffer(st.inGpu, { dataType: 'float32', dims: [1, 3, st.h, st.w] }); } } catch (e) { gpuSay({ k: 'no device', m: String(e && e.message || e).slice(0, 120) }); } }
     if (!st.read) st.read = await ort.InferenceSession.create(rb, { executionProviders: ['wasm'] }); // tiny: the CPU is fast enough and avoids a GPU round trip
     return { ep, w: st.w, h: st.h };
   }
@@ -94,14 +109,21 @@ const DET = (() => {
   // Every ball in the picture (or in opts.box): {px, py, r, score} in source pixels (r = half the box side).
   async function find(src, W, H, opts) {
     const ort = window.ort, lb = letterbox(src, W, H, opts && opts.box, opts && opts.kmax);
-    const out = await st.find.run({ images: new ort.Tensor('float32', lb.x, [1, 3, st.h, st.w]) }), o = out.output0, d = o.data, N = o.dims[2];
+    let o, d;
+    if (st.inT) {
+      try { st.dev.queue.writeBuffer(st.inGpu, 0, lb.x); o = (await st.find.run({ images: st.inT })).output0; d = await o.getData(); } // the output stays the runtime's own buffer
+      catch (err) { gpuSay({ k: 'capture failed', m: String(err && err.message || err).slice(0, 200) }); const old = st.find; st.inT = null; st.cap = false; try { st.inGpu.destroy(); } catch (e) { } st.inGpu = null;
+        st.find = await st.plain(); try { await old.release(); } catch (e) { } return find(src, W, H, opts); }
+    } else { o = (await st.find.run({ images: new ort.Tensor('float32', lb.x, [1, 3, st.h, st.w]) })).output0; d = o.data; }
+    const N = o.dims[2];
+    if (st.ep === 'webgpu' && ++st.nFind % 50 === 0) { gpuSay({ k: 'count', looks: st.nFind, bindGroups: st.nBG - st.bg0, buffers: st.nBuf - st.buf0, capture: !!st.inT }); st.bg0 = st.nBG; st.buf0 = st.nBuf; }
     const boxes = [];
     for (let i = 0; i < N; i++) {
       const s = d[4 * N + i]; if (s < FIND_T) continue;
       const [cx, cy] = lb.back(d[i], d[N + i]), bw = d[2 * N + i] / lb.k, bh = d[3 * N + i] / lb.k, w = lb.rot ? bh : bw, h = lb.rot ? bw : bh;
       boxes.push({ x0: cx - w / 2, y0: cy - h / 2, x1: cx + w / 2, y1: cy + h / 2, score: s });
     }
-    if (o.dispose) o.dispose();
+    if (!st.inT && o.dispose) o.dispose();
     boxes.sort((a, b) => b.score - a.score); const keep = [];
     for (const b of boxes) if (!keep.some(k => iou(k, b) > NMS_IOU)) keep.push(b);
     return keep.map(b => ({ px: (b.x0 + b.x1) / 2, py: (b.y0 + b.y1) / 2, r: (b.x1 - b.x0 + b.y1 - b.y0) / 4, score: b.score }));
@@ -189,7 +211,7 @@ const DET = (() => {
     const data = o.data.slice ? o.data.slice() : o.data; if (o.dispose) o.dispose();
     return { data, N: o.dims[2], back: (u, v) => [(u - left) / k, (v - top) / k] };
   }
-  return { VERSION, threads, prefetch, load, setSize, find, read, letterbox, crop, resize, colours, pickShape, SHAPES, CLASSES, loadPose, pose, get poseReady() { return !!poseSess; }, get ep() { return st.ep; }, set onGpu(f) { onGpu = f; }, get size() { return [st.w, st.h]; }, get fixed() { return st.fixed; } };
+  return { VERSION, threads, prefetch, load, setSize, find, read, letterbox, crop, resize, colours, pickShape, SHAPES, CLASSES, loadPose, pose, get poseReady() { return !!poseSess; }, get ep() { return st.ep; }, get capture() { return !!st.inT; }, set onGpu(f) { onGpu = f; }, get size() { return [st.w, st.h]; }, get fixed() { return st.fixed; } };
 })();
 if (typeof window !== 'undefined') window.DET = DET;
 if (typeof module !== 'undefined') module.exports = { DET };

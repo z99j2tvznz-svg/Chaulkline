@@ -1,0 +1,19 @@
+# Runs every automatic test on GitHub's computers at each update of main (and on request), so a broken build shows up
+# as a red mark on the commit instead of on the owner's phone. The site itself is still published by GitHub Pages.
+name: tests
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - run: npx playwright install --with-deps chromium
+      - run: npm test

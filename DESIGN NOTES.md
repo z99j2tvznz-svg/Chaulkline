@@ -2259,3 +2259,33 @@ scoreboard. (A 10:48 session came as part 2 of 2; part 1 still to come.)
   - checkUpdate: on the home screen, with nothing running, a newer version found reloads at once to
     ?v=<version> (past a cached copy), once per version (sessionStorage). Nov 22 22:27 came back as V3.21.0 after
     Safari closed the page.
+
+## V3.27.0 (Dec 26) — the ball finder on the graphics chip without the build-up that made Safari close the page
+- Cause (likely, from Nov 22 22:27 and Oct 27): Safari closed the page with nothing logged after about 125 looks on
+  the graphics chip (about 10 s at 77 ms on Oct 27, 30 s at the 0.2 s loop floor on Nov 22), with the finder steady at
+  65-70 ms to the end; the processor runs for 18 min and more. ONNX Runtime Web 1.29's WebGPU EP makes a new
+  GPUBindGroup per kernel dispatch and caches none outside graph capture; WebKit frees one only when its JS wrapper is
+  garbage-collected, so they pile up until iOS ends the tab (onnxruntime #33750, iPhone 16 Pro Max killed at 2 GB;
+  #27584, a YOLO model on iOS 26.3 after about 500 runs). Measured here in headless Chromium's software WebGPU
+  (SwiftShader) on finder-1568x352: 251 bind groups every look.
+- Fix: on the graphics chip with a fixed-size finder (all seven V3 strip shapes), the session is made with graph
+  capture (EP option enableGraphCapture plus the session option, preferredOutputLocation 'gpu-buffer'). The input is
+  one GPU buffer made once per session and written each look (queue.writeBuffer of the letterbox buffer); the output
+  is read with getData() and left to the runtime (not disposed: the captured graph owns it). Measured: 0 bind groups
+  and 1 buffer (getData's staging) per look after the first, the same output numbers as without.
+  - Only the EP-level option turns capture on in 1.29; the session option alone still made 251 a look.
+  - If the capture session cannot be made, or a replayed run throws on the phone, it says so in the log ('no capture',
+    'capture failed') and goes on with the plain WebGPU session.
+  - The reader and the pose model stay on the processor (wasm), as before.
+- Log: 'gpu' lines gain capture in 'device', and every 50 looks a 'count' line: bind groups and buffers made since the
+  last one. With capture these should stay near 0 and 50; if they grow, the cause is elsewhere.
+- Default engine: the graphics chip once more (eng27 flag in the settings: set once, so the owner's own later choice
+  sticks). A crash there still switches to the processor and that sticks. Home hint reworded.
+- Safari-only workaround? No: graph capture is the runtime's own way to run a fixed model, and a native app (Core ML)
+  would not need it either way; nothing here depends on Safari's slow look rate.
+- Tests: tests/gpu.test.js (WebGPU in SwiftShader, skipped where there is none): capture on, 0 bind groups in 2
+  replayed looks, the same balls as the processor on a held-out frame. About 2 min (20 s a look in software).
+- CI: .github/workflows/tests.yml runs npm test on GitHub at every push to main.
+- Tracker, follower and coaching unchanged, so replays of the scored sessions are unchanged by construction.
+- Not verified: Safari 26 on the phone. The first graphics chip session's debug file settles it ('count' lines, and
+  whether it runs past 125 looks).
