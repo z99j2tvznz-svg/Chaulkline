@@ -164,7 +164,7 @@ details.card > .card { margin-top: 10px; padding: 10px 0 0; background: none; bo
     <button class="btn primary" id="updBtn" hidden></button>
     <div class="sect">At the table</div>
     <div class="go glass gox"><button class="gobtn" id="goBtn"><b>Play a rack</b><small>Made balls, scratches, the first ball hit and runs, called by themselves; a new rack is found by itself.</small><i>›</i></button><div class="seg" id="segGame"></div></div>
-    <div class="go glass gox"><button class="gobtn" id="coachBtn"><b>Coach me</b><small>Set out a few balls, the 9 always on, and run them in order. Before each shot: the pocket, the stroke in your own tips and speed, why, and where the cue ball should go. After it: a few words on the pot, the speed and the shape. The coach learns your touch as you play.</small><i>›</i></button><div class="lbl">Your level (Fargo, about); the coaching plays one level up</div><div class="seg" id="segFargo"></div><div class="lbl" style="margin-top:10px">Show</div><div class="seg" id="segView"></div></div>
+    <div class="go glass gox"><button class="gobtn" id="coachBtn"><b>Coach me</b><small>Set out a few balls, the 9 always on, and run them in order. Before each shot: the pocket, the stroke in your own tips and speed, why, and where the cue ball should go. After it: a few words on the pot, the speed and the shape. The coach learns your touch as you play.</small><i>›</i></button><div class="lbl">Your level (Fargo, about); the coaching plays one level up</div><div class="seg" id="segFargo"></div><div class="lbl" style="margin-top:10px">Coaching</div><div class="seg" id="segCoachStyle"></div><div class="lbl" id="coachStyleHint" style="margin-top:6px">Coaching review: play with only the top view, no coaching during play; after the session, the coach goes through every shot with you.</div><div id="segViewWrap"><div class="lbl" style="margin-top:10px">Show</div><div class="seg" id="segView"></div></div></div>
     <button class="go glass" id="pracBtn"><b>Practice</b><small>Set balls where you like and shoot. Moving or picking up balls is fine; tries of the same shot are put together.</small><i>›</i></button>
     <button class="go glass" id="drillsBtn"><b>Drills</b><small>Pick a drill or the BU Exam here; the balls go on X marks on the cloth and every shot is scored by itself.</small><i>›</i></button>
     <div class="sect">Set up</div>
@@ -179,6 +179,19 @@ details.card > .card { margin-top: 10px; padding: 10px 0 0; background: none; bo
       <div class="lbl" style="margin:10px 0 8px">Table size</div><div class="seg" id="segFt"></div>
       <div class="lbl" style="margin:12px 0 8px">Ball finder runs on</div><div class="seg" id="segEng"></div><div class="lbl" id="engHint" style="margin-top:8px"></div>
     </details>
+    <div class="card glass"><h2>New in V4.4: the coach's judgment, and Coaching review</h2><ul>
+      <li>The shot is named the way players say it, by what the cue ball does when it gets to the ball: stun, stun-follow, rolling ball, follow, stun-draw or draw. Then how to hit it: "Rolling ball: center", "Draw: 2 tips low".</li>
+      <li>No more follow that can't happen. On a long soft shot extra top wears off before the hit and it is just a rolling ball, so the coach says that. Follow and draw are only asked for when they still work at the hit.</li>
+      <li>The coach measures your cloth from balls rolling to a stop as you play. On your table a ball rolls about 1.6 times as far as it assumed, which is much of why the cue ball went past the plan. It needs about one session to learn it.</li>
+      <li>Shots are scored on the pot and the position together: an easy pot that leaves you hooked now scores low. A cue ball in the middle of the table is a little better, one frozen on a rail worse.</li>
+      <li>Side spin costs more the further the cue ball has to go, and more for a lower level. With the cue ball on a rail it keeps the stroke simple: no draw, little side.</li>
+      <li>Banks, kicks and hard cuts are judged on what a miss leaves too (two-way shots). On a hard shot, when a safety is nearly as good, it shows as a thin blue line: Safe option.</li>
+      <li>The coach no longer leans toward the shots you choose. It notes whether you played its shot or another one, for the review.</li>
+      <li>Coach me has a new choice: Live coach, or Coaching review. In Coaching review you play with just the top view and no coaching; after the session tap any shot.</li>
+      <li>In the review of a shot: how hard the pot and the position were, what you did against the coach's shot, Watch the coach's shot (it plays out on the drawing), Set it up (the balls' places in diamonds, to shoot it again in Coach me), and Flag for simulation review.</li>
+      <li>Fixed: your cue laid on the table was not found (the picture used was too small, and the cushion edge was taken for a cue). It now looks in the full picture, away from the cushions, for something as thick as a cue.</li>
+    </ul></div>
+    <details class="card glass"><summary><h2 style="display:inline">Earlier versions</h2></summary>
     <div class="card glass"><h2>New in V4.3: the coach picks shots more like a player</h2><ul>
       <li>Side pockets count properly now. Near head-on a side pocket is easier than a corner, and the coach plays for it. Before, it treated every side pocket as harder than a corner and closed it at a modest angle.</li>
       <li>A ball close to the cue ball is a shot now. Before, when the cue ball was within a couple of inches of where it needed to be, the coach thought there was no shot and called a kick.</li>
@@ -189,7 +202,6 @@ details.card > .card { margin-top: 10px; padding: 10px 0 0; background: none; bo
       <li>After the session, tap a shot in the summary: the coach's plan in gold next to what you did, why, and how it went. Then "Makes sense" or "I'd play it another way", with a reason if you like.</li>
       <li>Fixed: in the top view a ball near the far rail could be drawn on the rail. It is drawn on the cloth now, unless it is in a pocket's mouth.</li>
     </ul></div>
-    <details class="card glass"><summary><h2 style="display:inline">Earlier versions</h2></summary>
     <div class="card glass"><h2>New in V4.2: the top view, table first</h2><ul>
       <li>The top view now fills the screen with the table. The status, the stroke and the buttons are small, in a column beside it, and the words after a shot show there too, not over the table.</li>
       <li>Fixed: in the top view the balls flashed and the screen went messy whenever a ball rolled. A drawing error, on every look with a ball moving.</li>

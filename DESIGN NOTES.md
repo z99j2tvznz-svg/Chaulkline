@@ -2486,3 +2486,41 @@ never coming into the line, and the coach should learn from what he plays instea
   side pocket on 13:35 was drawn on the rail).
 - Not done: a questionnaire on how a player wants to be coached; wider research (books, other coaches) is ongoing and goes in
   by testing each claim against his shots, not as rules.
+
+## V4.4.0 (Dec 27): the coach's judgment, and Coaching review
+
+From the owner's notes of Dec 27 22:32 to 23:15 (sessions 13:35 and 14:36) and his ask to put all of it in one version.
+
+- No leaning toward the player's choices (owner: the coach should question itself, and a make the player's way can be luck
+  or a mis-hit of the coach's shot). V4.3's coachPrefs and the planner's PF are gone. coach_diverge logs per shot whether
+  he played the plan's shot ('plan': made in, or the object ball set off within 12 degrees of, the plan's pocket) or another
+  ('other'), for the review.
+- Shot names by the cue ball's spin at contact (coach.js contactW, the same sliding friction as core.js stepBall): draw,
+  stun-draw, stun, stun-follow, rolling ball, follow (above natural roll). A tip whose spin at the hit is within 0.05 of the
+  next plainer tip's is not tried (wasted). 14:36 and 13:35 replayed (133 layouts): strokes of 2+ tips 40 -> 18; no plan
+  now asks for follow that has worn off. Words: "Rolling ball: center", "Draw: 2 tips low".
+- Cloth (COACH.rollFit, app clothAdd/clothRoll, log cloth_roll, localStorage .cloth): the last straight run of every moving
+  ball's path to rest, fitted with a steady slowing. Owner's table: 2.7 in/s^2 median (23 runs at 13:35 and 14:36; 3.0 and
+  3.2 at 11:39 and 11:43) against the simulation's 4.5: a ball rolls about 1.6 times as far, as his cue ball went 1.3 to 1.8
+  times the plan's way on coached shots. Used from 8 runs on, by the planner, the read-back and the review replay. Touch
+  entries carry the cloth they were read against (rd); only those on the current cloth count.
+- Difficulty: side spin costs 0.18 a tip times (0.6 + distance / 45 in), so long side costs more; a cushion behind the cue
+  ball within 4 in (raised cue) adds cost to low, side and speed; within 1.6 in no draw, at most one tip of side, medium-hard.
+  DIFF_K by level as before.
+- Value: pMake x (0.1 + 0.9 pNext) (floor was 0.3), plus (1 - pMake) x 0.35 x (1 - what a miss leaves the other player)
+  (two-way; oppBest on the missed runs, a scratch is ball in hand). nextQ: x(0.94 + 0.06 centre) for a stop near the middle,
+  x0.85 frozen on a cushion.
+- Safeties are searched when the best shot makes under 65% (was 40%); the best one is shown as a thin blue line (path.safe)
+  only when within a fifth of the plan's value. 0 of the 133 replayed layouts showed it: it should stay rare.
+- Coach exam (tests/coach-exam.test.js): the 90-degree stun rule and the 30-degree rolling rule in the simulation, no wasted
+  follow on long soft shots, cue ball frozen on a cushion, the side pocket near head-on, shape weighed, misses judged.
+- Coaching review (A.coachStyle 'review', home menu under Coach me): plans in the background, nothing drawn or said in play,
+  the top view. Review screen (review.js coachReview): rating words from make and next, played-the-plan or another shot,
+  the coach's rating of his shot when it was among its candidates, Watch the coach's shot (path.sim replayed with the same
+  cloth, cushions and pockets, animated), Set it up (diamonds; the next Coach me session marks a shot with the same balls
+  within 3 in as coach_retry), Flag for simulation review (coach_flag with the plan and the real paths), the answers logged
+  only (coach_feedback).
+- Cue on the table: the watcher picture (320 px) was too small (14:36: table 70 px tall, cue 1 to 3 px) and its two finds
+  were the near cushion's edge. Now from the video at 960 px wide, twice a second, the cloth 2 in in from the cushions, 120
+  directions, an 18 in run 0.3 to 1.6 in thick with little beside it, 3 finds in 1.2 s. Logs cue_lie_setup, cue_lie,
+  cue_lie_no. Not yet seen on a real table.

@@ -2,7 +2,7 @@
 // Watch: find the table, then every look runs the ball finder on the table strip, maps the balls to table inches and
 // hands them to the tracker (src/track.js), which keeps each ball's name and calls the shots. The screen shows what the
 // tracker knows; a tap on a ball renames it. Everything is written to the debug log for Save debug.
-const VERSION = 'V4.3.0';
+const VERSION = 'V4.4.0';
 const $ = s => document.querySelector(s);
 const KEY = 'chalkline.v3', BASE = new URL('./', location.href).href;
 const BALLCOL = ['#f4f1e8', '#e8c11d', '#2a52c9', '#d03a2f', '#6a3fa0', '#e8782a', '#1f8a4c', '#8c2433', '#16181b', '#e8c11d', '#2a52c9', '#d03a2f', '#6a3fa0', '#e8782a', '#1f8a4c', '#8c2433'];
@@ -62,8 +62,8 @@ const numName = n => n === 0 ? 'cue ball' : n == null ? 'unknown ball' : n + ' b
 // ---------- settings and the last session ----------
 // eng27: V3.27 makes the graphics chip the default once (the finder's run is now set up once and replayed, which stops
 // the build-up that made Safari close the page); a crash there still switches back to the processor, and that sticks
-function save() { try { localStorage.setItem(KEY, JSON.stringify({ ft: A.ft, lastSess: A.lastSess, engine: A.engine, game: A.game, view: A.view, eng27: true })); } catch (e) { } }
-try { const d = JSON.parse(localStorage.getItem(KEY) || 'null'); if (d) { if ([7, 8, 9].includes(d.ft)) A.ft = d.ft; A.lastSess = d.lastSess || null; if (d.engine === 'gpu') A.engine = 'gpu'; if (d.game === 8) A.game = 8; if (d.view === 'top') A.view = 'top'; }
+function save() { try { localStorage.setItem(KEY, JSON.stringify({ ft: A.ft, lastSess: A.lastSess, engine: A.engine, game: A.game, view: A.view, coachStyle: A.coachStyle, eng27: true })); } catch (e) { } }
+try { const d = JSON.parse(localStorage.getItem(KEY) || 'null'); if (d) { if ([7, 8, 9].includes(d.ft)) A.ft = d.ft; A.lastSess = d.lastSess || null; if (d.engine === 'gpu') A.engine = 'gpu'; if (d.game === 8) A.game = 8; if (d.view === 'top') A.view = 'top'; if (d.coachStyle === 'review') A.coachStyle = 'review'; }
   if ((!d || !d.eng27) && navigator.gpu) A.engine = 'gpu'; } catch (e) { }
 // ---------- crash notes: a few words in the phone's storage after every step, so if Safari closes the page we know where ----------
 // (V3.0 on the owner's iPhone: Safari closed the page seconds after the ball finder started on the graphics chip; the same
@@ -164,6 +164,7 @@ function renderHome() {
   // the game for Play a rack (V3.9.0): 9-ball, or 8-ball (all fifteen balls; the rack is over when the 8 goes in)
   const sfg = $('#segFargo'); if (sfg) { sfg.innerHTML = ''; for (const v of [300, 400, 500, 600, 700]) { const b = document.createElement('button'); b.textContent = String(v); b.className = Math.abs(fargo() - v) < 50 ? 'on' : ''; b.onclick = () => { try { localStorage.setItem(FG_KEY, String(v)); } catch (e) { } renderHome(); }; sfg.appendChild(b); } }
   // (V4.1, owner Dec 27 20:15: a clean top view of the table for coaching, chosen here before play, no button during it)
+  const scs = $('#segCoachStyle'); if (scs) { scs.innerHTML = ''; for (const [v, l] of [['live', 'Live coach'], ['review', 'Coaching review']]) { const b = document.createElement('button'); b.textContent = l; b.className = (A.coachStyle || 'live') === v ? 'on' : ''; b.onclick = () => { A.coachStyle = v; save(); renderHome(); }; scs.appendChild(b); } const sh0 = $('#segViewWrap'); if (sh0) sh0.hidden = A.coachStyle === 'review'; }
   const sv = $('#segView'); if (sv) { sv.innerHTML = ''; for (const [v, l] of [['cam', 'Camera picture'], ['top', 'Top view']]) { const b = document.createElement('button'); b.textContent = l; b.className = (A.view || 'cam') === v ? 'on' : ''; b.onclick = () => { A.view = v; save(); renderHome(); }; sv.appendChild(b); } }
   const sg = $('#segGame'); if (sg) { sg.innerHTML = ''; for (const g of [9, 8]) { const b = document.createElement('button'); b.textContent = g + '-ball'; b.className = g === (A.game || 9) ? 'on' : ''; b.onclick = () => { A.game = g; save(); renderHome(); }; sg.appendChild(b); } }
   const gb = $('#goBtn small'); if (gb) gb.textContent = (A.game === 8 ? '8-ball, all fifteen balls: made balls, scratches, runs; the rack is over when the 8 goes in or only the cue ball is left.' : '9-ball: made balls, scratches, the first ball hit, runs; the rack is done by itself when only the cue ball is left.');
@@ -703,7 +704,7 @@ function onShotEnd(sh) {
   // (V3.26: what the follower saw: the first ball hit when the tracker has none, and for the debug file)
   try { const fs = folSummary(sh); if (fs) { sh.fol = fs; if (fs.first) sh.firstFol = fs.first.num; dbg('follow', Object.assign({ n: sh.n, tracker: sh.firstNum }, fs)); } } catch (e) { dbg('error', { m: 'follow sum ' + String(e && e.message || e).slice(0, 100) }); }
   A.pathClearAt = performance.now() + 1000; // (the shot ends 1.2 s after the balls rest: the paths go about 2 s after; owner, Nov 3)
-  sh.paths = pathsRow(sh); const row = shotRow(sh); if (A.sess.rackOpen) { A.sess.rackOpen = false; if (A.sess.shots.length) A.sess.rack++; }
+  sh.paths = pathsRow(sh); try { clothAdd(sh); } catch (e) { } const row = shotRow(sh); if (A.sess.rackOpen) { A.sess.rackOpen = false; if (A.sess.shots.length) A.sess.rack++; }
   A.sess.shots.push(Object.assign({ n: sh.n, rack: A.sess.rack, cue: sh.cueNum, first: sh.firstNum, made: row.made, scratch: sh.scratch, break: sh.break, t: Date.now() }, REVIEW.shotDetail(sh), STK.of.has(sh.n) ? { stroke: STK.of.get(sh.n) } : {}));
   dbg('shot_end', { n: sh.n, made: row.made, scratch: sh.scratch, first: sh.firstNum });
   if (A.bu && A.buReadyOf && A.buReadyOf.has(sh.n)) { const q = A.buReadyOf.get(sh.n); setTimeout(() => buScore(sh, q), 2500); }
@@ -942,46 +943,61 @@ function watchStart() {
   const frame = () => { if (!A.live || A.phase !== 'run') { W.on = false; dbg('watch_stop', {}); return; } try { watchFrame(); } catch (e) { dbg('error', { m: 'watch ' + String(e && e.message || e).slice(0, 120) }); } next(); };
   next();
 }
-// ---------- the cue laid on the table (V4.3, owner Dec 27 22:03: "if the cue is on the table and is steady, it should be at
-// least drawn into the 2D view ... so I could see, okay, yes, I am seeing this in the same way that the coach is telling me")
-// In the watcher's small picture, every third frame while no shot runs, in the top view: the pixels on the cloth that are
-// not cloth and not a ball (a ball's spot and a little round it left out), and the straight line through most of them
-// (a vote over 90 directions). It is a cue when that line runs unbroken for 45 px or more (about a foot and a half) and is
-// thin: little not-cloth in a band a few pixels either side (an arm or a body is wide). Held still (five finds in 0.7 s
-// within 1.5 in and 3 degrees) it is drawn in the top view, at the height of a cue lying on the cloth, until it moves or
-// goes. Only drawn: it decides nothing.
-const CUEL = { f: 0, hist: [], show: null, err: 0 };
-function cueLie(img, t) {
-  const tk = A.tk, W = WATCH; if (!tk || !A.cam || !A.cloth || !W.mask || tk.S.phase === 'shot') { CUEL.hist = []; return; }
-  const d = img.data || img, w = W.w, h = W.h, k = w / W.box[2], bz = [];
-  for (const b of tk.balls()) { const p = A.cam.proj(b.x, b.y, A.P.R); bz.push([(p[0] - W.box[0]) * k, (p[1] - W.box[1]) * k, A.cam.ballRad(b.x, b.y, A.P.R, A.P.R) * k + 2.5]); }
+// ---------- the cue laid on the table (V4.3; V4.4 found in the full picture) ----------
+// Owner, Dec 27 22:03: "if the cue is on the table and is steady, it should be at least drawn into the 2D view ... so I could
+// see, okay, yes, I am seeing this in the same way that the coach is telling me". V4.3 looked in the watcher's small picture
+// (320 px wide): on Dec 27 14:36 the table was 70 px tall there, a cue 1 to 3 px wide, and the two lines it found were the
+// near cushion's edge. Now, twice a second while no shot runs: the table's box from the camera picture at 960 px wide; the
+// pixels on the cloth at least 2 in from the cushions that are not cloth and not a ball; a vote over 120 directions for the
+// line through most of them; a cue is an unbroken run of 18 in or more on that line, as thick as a cue (0.3 to 1.6 in, from
+// the spread of the pixels across it), with little else not cloth beside it (an arm or a body is wide). Three finds in 1.2 s
+// within 1.5 in and 3 degrees draw it in the top view at the height of a cue on the cloth; it goes 0.8 s after it is lost.
+// Only drawn: it decides nothing.
+const CUEL = { f: 0, hist: [], show: null, err: 0, cv: null, ctx: null, key: '', mask: null, t: 0, n: 0, ms: 0 };
+function cueLieSetup() {
+  const q = A.quad, xs = q.map(p => p[0]), ys = q.map(p => p[1]), x0 = Math.max(0, Math.min(...xs) - 4), x1 = Math.min(A.W, Math.max(...xs) + 4), y0 = Math.max(0, Math.min(...ys) - 4), y1 = Math.min(A.H, Math.max(...ys) + 4);
+  const w = Math.min(960, Math.round(x1 - x0)), k = w / (x1 - x0), h = Math.max(16, Math.round((y1 - y0) * k)), key = [x0, y0, x1, y1, w].map(Math.round).join(',');
+  if (CUEL.key === key && CUEL.mask) return; CUEL.key = key; CUEL.box = [x0, y0, x1 - x0, y1 - y0]; CUEL.w = w; CUEL.h = h; CUEL.k = k;
+  if (!CUEL.cv) CUEL.cv = document.createElement('canvas'); CUEL.cv.width = w; CUEL.cv.height = h; CUEL.ctx = CUEL.cv.getContext('2d', { willReadFrequently: true });
+  // the cloth at least 2 in in from the cushions (every second pixel each way), and the size of an inch in this picture
+  const P = A.P, m = new Uint8Array(w * h); let n = 0;
+  for (let y = 0; y < h; y += 2) for (let x = 0; x < w; x += 2) { const t = A.cam.unproj(x0 + (x + 0.5) / k, y0 + (y + 0.5) / k, 0.6); if (t[0] > 2 && t[0] < P.L - 2 && t[1] > 2 && t[1] < P.W - 2) { m[y * w + x] = 1; n++; } }
+  CUEL.mask = m; CUEL.nMask = n;
+  const c0 = A.cam.proj(P.L / 2, P.W / 2, 0.6), c1 = A.cam.proj(P.L / 2 + 1, P.W / 2, 0.6), c2 = A.cam.proj(P.L / 2, P.W / 2 + 1, 0.6);
+  CUEL.pxIn = Math.max(1, k * (Math.hypot(c1[0] - c0[0], c1[1] - c0[1]) + Math.hypot(c2[0] - c0[0], c2[1] - c0[1])) / 2);
+  dbg('cue_lie_setup', { size: [w, h], pxIn: +CUEL.pxIn.toFixed(1), cloth: n });
+}
+function cueLie(t) {
+  const tk = A.tk; if (!tk || !A.cam || !A.cloth || !A.quad || tk.S.phase === 'shot' || !vid.videoWidth) { CUEL.hist = []; return; }
+  const t0 = performance.now(); cueLieSetup(); const { w, h, k, box, mask, pxIn } = CUEL, ctx = CUEL.ctx;
+  ctx.drawImage(vid, box[0], box[1], box[2], box[3], 0, 0, w, h); const d = ctx.getImageData(0, 0, w, h).data;
+  const bz = []; for (const b of tk.balls()) { const p = A.cam.proj(b.x, b.y, A.P.R); bz.push([(p[0] - box[0]) * k, (p[1] - box[1]) * k, A.cam.ballRad(b.x, b.y, A.P.R, A.P.R) * k * 1.25 + 3]); }
   const xs = [], ys = [];
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x += 2) {
-    const i = y * w + x; if (!W.mask[i >> 1]) continue; const o = i * 4; if (clothOf(d[o], d[o + 1], d[o + 2])) continue;
-    if (bz.some(b => (x - b[0]) ** 2 + (y - b[1]) ** 2 < b[2] * b[2])) continue; xs.push(x); ys.push(y);
-  }
-  const n = xs.length; if (n < 25 || n > 2500) { CUEL.hist = CUEL.hist.filter(q => t - q.t < 700); return; }
-  const NA = 90, RM = Math.ceil(Math.hypot(w, h)), acc = new Uint16Array(NA * (2 * RM + 1)), cs = [], sn = [];
+  for (let y = 0; y < h; y += 2) for (let x = 0; x < w; x += 2) { const i = y * w + x; if (!mask[i]) continue; const o = i * 4; if (clothOf(d[o], d[o + 1], d[o + 2])) continue; if (bz.some(b => (x - b[0]) ** 2 + (y - b[1]) ** 2 < b[2] * b[2])) continue; xs.push(x); ys.push(y); }
+  const n = xs.length, keep = () => { CUEL.hist = CUEL.hist.filter(q => t - q.t < 1200); CUEL.ms += performance.now() - t0; CUEL.n++; };
+  // (a cue 18 in long and 0.5 in wide is about 9 square in of pixels, sampled every second pixel each way)
+  if (n < 2 * pxIn * pxIn || n > CUEL.nMask * 0.25) return keep();
+  const NA = 120, RM = Math.ceil(Math.hypot(w, h)), acc = new Uint16Array(NA * (2 * RM + 1)), cs = [], sn = [];
   for (let a = 0; a < NA; a++) { cs.push(Math.cos(a * Math.PI / NA)); sn.push(Math.sin(a * Math.PI / NA)); }
   let bi = 0, bv = 0;
-  for (let j = 0; j < n; j++) for (let a = 0; a < NA; a++) { const r = Math.round(xs[j] * cs[a] + ys[j] * sn[a]) + RM, q = a * (2 * RM + 1) + r; if (++acc[q] > bv) { bv = acc[q]; bi = q; } }
-  const a = Math.floor(bi / (2 * RM + 1)), rho = bi % (2 * RM + 1) - RM, c = cs[a], s0 = sn[a];
-  // the inliers along the line, and the longest unbroken run (gaps up to 4 px: every other pixel is looked at)
-  const along = []; for (let j = 0; j < n; j++) if (Math.abs(xs[j] * c + ys[j] * s0 - rho) <= 1.3) along.push(-xs[j] * s0 + ys[j] * c);
-  along.sort((p, q) => p - q); let r0 = 0, best = [0, 0, 0];
-  for (let j = 1; j <= along.length; j++) if (j === along.length || along[j] - along[j - 1] > 4) { const len = along[j - 1] - along[r0]; if (len > best[2]) best = [along[r0], along[j - 1], len]; r0 = j; }
-  if (best[2] < 45) return;
-  let inl = 0, band = 0;
-  for (let j = 0; j < n; j++) { const u = -xs[j] * s0 + ys[j] * c; if (u < best[0] || u > best[1]) continue; const dd = Math.abs(xs[j] * c + ys[j] * s0 - rho); if (dd <= 1.3) inl++; else if (dd <= 6) band++; }
-  if (band > 0.6 * inl) return;
-  const pt = u => [rho * c - u * s0, rho * s0 + u * c], toT = p => A.cam.unproj(W.box[0] + p[0] / k, W.box[1] + p[1] / k, 0.6);
-  const e0 = toT(pt(best[0])), e1 = toT(pt(best[1])); if (![...e0, ...e1].every(Number.isFinite)) return;
-  CUEL.hist.push({ t, a: e0, b: e1 }); CUEL.hist = CUEL.hist.filter(q => t - q.t < 700);
-  const H = CUEL.hist; if (H.length < 5) return;
-  const mid = q => [(q.a[0] + q.b[0]) / 2, (q.a[1] + q.b[1]) / 2], ang = q => Math.atan2(q.b[1] - q.a[1], q.b[0] - q.a[0]), m0 = mid(H[H.length - 1]), a0 = ang(H[H.length - 1]);
+  for (let j = 0; j < n; j++) for (let a = 0; a < NA; a++) { const r = Math.round((xs[j] * cs[a] + ys[j] * sn[a]) / 2) * 2 + RM, q = a * (2 * RM + 1) + r; if (++acc[q] > bv) { bv = acc[q]; bi = q; } }
+  const a = Math.floor(bi / (2 * RM + 1)), rho = bi % (2 * RM + 1) - RM, c = cs[a], s0 = sn[a], tol = Math.max(2, 0.8 * pxIn);
+  // the pixels along the line, the longest unbroken run (gaps up to an inch and a half), and how thick it is
+  const along = []; for (let j = 0; j < n; j++) { const dd = xs[j] * c + ys[j] * s0 - rho; if (Math.abs(dd) <= tol) along.push([-xs[j] * s0 + ys[j] * c, dd]); }
+  along.sort((p, q) => p[0] - q[0]); let r0 = 0, best = [0, 0, 0, 0, 0];
+  for (let j = 1; j <= along.length; j++) if (j === along.length || along[j][0] - along[j - 1][0] > 1.5 * pxIn) { const len = along[j - 1][0] - along[r0][0]; if (len > best[2]) best = [along[r0][0], along[j - 1][0], len, r0, j]; r0 = j; }
+  if (best[2] < 18 * pxIn) return keep();
+  const run = along.slice(best[3], best[4]), mid = run.map(q => q[1]).sort((p, q) => p - q)[run.length >> 1], spread = run.map(q => Math.abs(q[1] - mid)).sort((p, q) => p - q)[Math.floor(run.length * 0.9)], thick = 2 * spread / pxIn;
+  let side = 0; for (let j = 0; j < n; j++) { const u = -xs[j] * s0 + ys[j] * c; if (u < best[0] || u > best[1]) continue; const dd = Math.abs(xs[j] * c + ys[j] * s0 - rho - mid); if (dd > tol + 0.5 * pxIn && dd <= tol + 3 * pxIn) side++; }
+  if (thick < 0.3 || thick > 1.6 || side > 0.5 * run.length) { dbgOnce('cue_lie_no', 4000, { len: +(best[2] / pxIn).toFixed(1), thick: +thick.toFixed(2), side, run: run.length }); return keep(); }
+  const pt = u => [(rho + mid) * c - u * s0, (rho + mid) * s0 + u * c], toT = p => A.cam.unproj(box[0] + p[0] / k, box[1] + p[1] / k, 0.6);
+  const e0 = toT(pt(best[0])), e1 = toT(pt(best[1])); if (![...e0, ...e1].every(Number.isFinite)) return keep();
+  CUEL.hist.push({ t, a: e0, b: e1 }); keep();
+  const H = CUEL.hist; if (H.length < 3) return;
+  const md = q => [(q.a[0] + q.b[0]) / 2, (q.a[1] + q.b[1]) / 2], ang = q => Math.atan2(q.b[1] - q.a[1], q.b[0] - q.a[0]), m0 = md(H[H.length - 1]), a0 = ang(H[H.length - 1]);
   const dAng = q => { let x = Math.abs(ang(q) - a0) % Math.PI; return Math.min(x, Math.PI - x); };
-  if (!H.every(q => Math.hypot(mid(q)[0] - m0[0], mid(q)[1] - m0[1]) < 1.5 && dAng(q) < 3 * Math.PI / 180)) return;
-  if (!CUEL.show || performance.now() - CUEL.show.at > 3000) dbgOnce('cue_lie', 3000, { a: e0.map(r1), b: e1.map(r1), px: Math.round(best[2]) });
+  if (!H.every(q => Math.hypot(md(q)[0] - m0[0], md(q)[1] - m0[1]) < 1.5 && dAng(q) < 3 * Math.PI / 180)) return;
+  if (!CUEL.show || performance.now() - CUEL.show.at > 3000) dbg('cue_lie', { a: e0.map(r1), b: e1.map(r1), len: +(best[2] / pxIn).toFixed(1), thick: +thick.toFixed(2), ms: Math.round(CUEL.ms / Math.max(1, CUEL.n)) });
   CUEL.show = { a: e0, b: e1, at: performance.now() };
 }
 const clothOf = (r, g, b) => { if (!A.cloth) return true; const [h, s] = rgb2hsv(r, g, b), d = Math.abs(((h - A.cloth.h) % 360 + 540) % 360 - 180); return s > 0.2 && d < 28; };
@@ -1008,7 +1024,7 @@ function watchFrame() {
   for (const c of W.clips) if (!c.done && t <= c.until && (A.strokeCheck || W.fc % 2 === 0)) c.frames.push(fr);
   for (const c of W.clips) if (!c.done && t > c.until) clipEnd(c);
   W.clips = W.clips.filter(c => !c.done);
-  if (A.mode === 'coach' && A.view === 'top' && (++CUEL.f % 3 === 0)) { try { cueLie(img, t); } catch (e) { if (!CUEL.err) { CUEL.err = 1; dbg('error', { m: 'cue lie ' + String(e && e.message || e).slice(0, 120) }); } } }
+  if (A.mode === 'coach' && (A.view === 'top' || A.coachStyle === 'review') && performance.now() - CUEL.t > 500) { CUEL.t = performance.now(); try { cueLie(t); } catch (e) { if (!CUEL.err) { CUEL.err = 1; dbg('error', { m: 'cue lie ' + String(e && e.message || e).slice(0, 120) }); } } }
   try { strokeFrame(img, t); } catch (e) { if (!STK.err) { STK.err = 1; dbg('error', { m: 'stroke ' + String(e && e.message || e).slice(0, 120) }); } }
   try { folFrame(img, t0 / 1000); } catch (e) { if (!FOL.err) { FOL.err = 1; dbg('error', { m: 'follow ' + String(e && e.message || e).slice(0, 120) }); } }
   W.n++; W.ms += performance.now() - t0; W.nc += fr.nc; W.ch += fr.ch;
@@ -1728,7 +1744,7 @@ function drawLoop() {
   if ((A.phase === 'run' || A.phase === 'load') && A.cam) { drawDrill(c, S2); drawBU(c, S2); drawTC(c, S2); }
   if (A.pathClearAt && performance.now() > A.pathClearAt) { PATH.clear(); A.pathClearAt = null; }
   if (A.phase !== 'run' || !A.tk || !A.cam) { topPage(false); return; }
-  const topNow = A.mode === 'coach' && A.view === 'top' && !A.stest; topPage(topNow);
+  const topNow = A.mode === 'coach' && (A.view === 'top' || A.coachStyle === 'review') && !A.stest; topPage(topNow);
   if (topNow) { drawTop(c, F); return; }
   if (A.mode === 'coach') drawCoach(c, S2, F);
   drawBalls(c, S2, F);
@@ -1785,7 +1801,7 @@ function drawTop(c, F) {
   const cam = A.cam, F2 = { k: 1, x: 0, y: 0, w: F.w, h: F.h }, S2 = p => p;
   // the cue laid on the table (cueLie), while it is held still: a light shaft with a dark edge, the tip end (the one nearer
   // the cue ball) blue like chalk
-  const cl = CUEL.show; if (cl && performance.now() - cl.at < 450 && A.tk.S.phase !== 'shot') {
+  const cl = CUEL.show; if (cl && performance.now() - cl.at < 1300 && A.tk.S.phase !== 'shot') {
     const cb = A.tk.balls().find(b => b.num === 0), dA = cb ? Math.hypot(cl.a[0] - cb.x, cl.a[1] - cb.y) : 0, dB = cb ? Math.hypot(cl.b[0] - cb.x, cl.b[1] - cb.y) : 1, tip = dA < dB ? cl.a : cl.b, butt = dA < dB ? cl.b : cl.a;
     const p0 = T.proj(tip[0], tip[1]), p1 = T.proj(butt[0], butt[1]); c.save(); c.lineCap = 'round';
     c.strokeStyle = 'rgba(20,14,8,.55)'; c.lineWidth = Math.max(4, 0.75 * s); c.beginPath(); c.moveTo(p0[0], p0[1]); c.lineTo(p1[0], p1[1]); c.stroke();
@@ -1799,7 +1815,7 @@ function drawTop(c, F) {
 // the stroke in the top view: the ball and the lines under it, in a column beside the table (wrapped to its width)
 function coachStrokeCol(c, Bx, st, n, pa) {
   const R = 24, shot = pa && pa.shot || 'pot', what = { pot: 'Pot the ' + n, bank: 'Bank the ' + n, kick: 'Kick at the ' + n, kick2: 'Kick at the ' + n + ', 2 rails', safety: 'Safety on the ' + n }[shot] || 'The ' + n;
-  const why = coachWhy(pa, st, n), note = st.jacked ? 'cue raised, a ball behind' : st.cheat ? 'cheat the pocket: hit it a little ' + st.cheat : pa && pa.tight && pa.tight.length ? 'tight past the ' + pa.tight.join(' and the ') : bzGet() ? '' : 'table not checked: run Table check';
+  const why = coachWhy(pa, st, n), note = pa && pa.safe ? 'Safe option: the thin blue line' : st.jacked ? 'cue raised: keep it simple' : st.cheat ? 'cheat the pocket: hit it a little ' + st.cheat : pa && pa.tight && pa.tight.length ? 'tight past the ' + pa.tight.join(' and the ') : bzGet() ? '' : 'table not checked: run Table check';
   const lines = [[what, '700 14px', 'rgba(244,241,232,.97)'], [coachTipWords(st), '700 14px', '#ffd27a'], [powerWord(st), '700 14px', '#ffd27a'], [why, '500 11px', 'rgba(244,241,232,.8)'], [note, '500 11px', 'rgba(255,210,122,.75)']].filter(l => l[0]);
   const wrap = (t, font) => { c.font = font + ' system-ui, -apple-system, sans-serif'; const out = []; let cur = ''; for (const wd of t.split(' ')) { const tr = cur ? cur + ' ' + wd : wd; if (c.measureText(tr).width > Bx.w - 16 && cur) { out.push(cur); cur = wd; } else cur = tr; } if (cur) out.push(cur); return out; };
   const rows = []; for (const [t, f, col] of lines) for (const r of wrap(t, f)) rows.push([r, f, col, parseInt(f.split(' ')[1])]);
@@ -1942,18 +1958,31 @@ function coachShotEnd(sh, row, row1) {
     c.stop = { off: r1(Math.hypot(d[0], d[1])), along: u ? r1(d[0] * u[0] + d[1] * u[1]) : null, side: u ? r1(d[1] * u[0] - d[0] * u[1]) : null };
   }
   if (sh.scratch) CO.scratchT = A.tk.S.t; // ball in hand next
-  // V4.3: the player's own choice, made, against the plan: a side pocket where it had a corner; potted where it had a bank or
-  // a kick (learned, coachPrefAdd)
-  if (madeA && p.A.pocket != null && madeA.pocket != null && madeA.pocket !== p.A.pocket && !sh.scratch) {
-    const pk = A.P.pockets[madeA.pocket], pp = A.P.pockets[p.A.pocket]; c.own = true;
-    if (pk && pp && !pk.corner && pp.corner) coachPrefAdd('side', sh.n);
-    if (p.path && ['bank', 'kick', 'kick2'].includes(p.path.shot)) coachPrefAdd('direct', sh.n);
+  // V4.4 (owner, Dec 27 22:32: the coach does not lean toward the player's choices; it should "understand why the player did
+  // something different, or understand if it was a mistake. It could be that the player tried to do what the coach suggested
+  // and failed"): did the player play the plan's shot? The object ball's first way (or the pocket it went in) against the
+  // pocket the plan chose: 'plan' when it went in that pocket or set off within 12 degrees of it, 'other' when it went in or
+  // set off toward another pocket, or the first ball hit was not the plan's. Logged for the review; it changes nothing.
+  if (p.path && p.path.shot !== 'safety' && p.A.pocket != null) {
+    const obp = (sh.paths || []).find(q => q.num === p.A.n), pk0 = A.P.pockets[p.A.pocket]; let toward = null;
+    if (madeA && madeA.pocket != null) toward = madeA.pocket;
+    else if (obp && obp.p.length >= 3) { const a = obp.p[0], b = obp.p[Math.min(obp.p.length - 1, 3)], da = Math.atan2(b[2] - a[2], b[1] - a[1]); let bd = 1e9;
+      A.P.pockets.forEach((pk, i) => { let d = Math.abs(Math.atan2(pk.y - a[2], pk.x - a[1]) - da) % (2 * Math.PI); d = Math.min(d, 2 * Math.PI - d); if (d < bd) { bd = d; toward = d < 12 * Math.PI / 180 ? i : null; } }); }
+    if (p.path.shot !== 'pot' && !madeA) toward = null; // (a bank or kick's object ball sets off toward a cushion, not the pocket)
+    c.tried = c.lowestFirst === false || (sh.firstNum != null && sh.firstNum !== p.A.n) ? 'other' : toward == null ? null : toward === p.A.pocket ? 'plan' : 'other';
+    if (c.tried === 'other' && toward != null) c.otherPocket = toward;
+    dbg('coach_diverge', { n: sh.n, tried: c.tried, plan: p.A.pocket, toward, made: !!madeA, landed: c.landed || null, shot: p.path.shot, name: p.path.stroke && p.path.stroke.name });
+    if (madeA && madeA.pocket !== p.A.pocket) c.own = true; void pk0;
   }
   // for the review after the session (V4.3, owner Dec 27 22:03: "the coach looks at what it thinks you should have done versus
   // what you did. Give the why"): the balls before, the planned cue ball's way, the ghost ball, the why, kept small
   { const thin = (q, k) => { if (!q || !q.length) return null; const o = []; const st0 = Math.max(1, Math.ceil(q.length / k)); for (let i = 0; i < q.length; i += st0) o.push(q[i].map(r1)); const z = q[q.length - 1]; o.push(z.map(r1)); return o; };
     c.rv = { balls: (st.balls || []).map(b => [b.n, r1(b.x), r1(b.y)]), pts: thin(p.path && p.path.pts, 30), pre: thin(p.path && p.path.pre, 12), ghost: p.path && p.path.ghost ? p.path.ghost.map(r1) : null, end: p.path && p.path.p ? p.path.p.map(r1) : null,
-      why: p.path && p.path.stroke ? coachWhy(p.path, p.path.stroke, p.A.n) : '', words: p.path && p.path.stroke ? coachTipWords(p.path.stroke) + ' · ' + powerWord(p.path.stroke) : '', B: p.B ? p.B.n : null }; }
+      why: p.path && p.path.stroke ? coachWhy(p.path, p.path.stroke, p.A.n) : '', words: p.path && p.path.stroke ? coachTipWords(p.path.stroke) + ' · ' + powerWord(p.path.stroke) : '', B: p.B ? p.B.n : null,
+      make: p.path ? p.path.make : null, next: p.path ? p.path.next : null, sim: p.path && p.path.sim || null, alts: p.path && p.path.alts || null, safe: !!(p.path && p.path.safe), missOpp: p.path ? p.path.missOpp : null }; }
+  // (V4.4: a shot set up again from the review, "Set it up": the same balls within 3 in each, from the last 3 days)
+  try { const rt = A.retry || JSON.parse(localStorage.getItem(KEY + '.retry') || 'null'), bs = st.balls || [];
+    if (rt && Date.now() - rt.t < 3 * 864e5 && rt.balls.length === bs.length && rt.balls.every(q => bs.some(b => b.n === q[0] && Math.hypot(b.x - q[1], b.y - q[2]) < 3))) { c.retryOf = { sid: rt.sid, n: rt.n }; dbg('coach_retry', { n: sh.n, of: c.retryOf }); } } catch (e) { }
   row1.coach = c; dbg('coach_shot', Object.assign({ n: sh.n }, c)); setTimeout(() => coachSay(c), 2300);
   fitStart(sh, p, c, st.balls);
 }
@@ -1970,7 +1999,7 @@ function fitStart(sh, p, c, planBalls) {
   const cb = (sh.paths || []).find(q => q.key === sh.cueKey) || (sh.paths || []).find(q => q.num === 0), ob = (sh.paths || []).find(q => q.num === p.A.n);
   if (!cb || cb.p.length < 2) return;
   const plan = { v: st.mph * 17.6, a: st.side || 0, b: st.tip || 0, pk: p.A.pocket, speed: st.speed }, made = c.madeA ? c.pocketA : null;
-  const job = { balls, P: JSON.parse(JSON.stringify(A.P)), An: p.A.n, plan, obs: { ob: ob ? ob.p.map(z => [z[1], z[2]]) : [], cb: cb.p.map(z => [z[1], z[2]]), cbT: cb.p.map(z => z[0]), made }, opts: { railMu: coachOpts().railMu } };
+  const job = { balls, P: Object.assign(JSON.parse(JSON.stringify(A.P)), clothRoll() ? { rollDec: clothRoll() } : {}), An: p.A.n, plan, obs: { ob: ob ? ob.p.map(z => [z[1], z[2]]) : [], cb: cb.p.map(z => [z[1], z[2]]), cbT: cb.p.map(z => z[0]), made }, opts: { railMu: coachOpts().railMu } };
   const rec = { n: sh.n, t: Date.now(), c, plan, fan: p.zoneFan, job }; CO.fits.set(sh.n, rec); for (const k of CO.fits.keys()) if (k < sh.n - 4) CO.fits.delete(k);
   const w = fitWorker(); if (w) w.postMessage({ id: sh.n, fit: job });
   else setTimeout(() => { let f = null; try { f = COACH.fitStroke(job.balls, job.P, job.An, job.plan, job.obs, job.opts); } catch (e) { f = { error: String(e) }; } fitDone(sh.n, f); }, 50);
@@ -1994,8 +2023,12 @@ function fitDone2(rec) {
 // "way too hard", "a little soft", like a coach would, concise and brief): the pot, then the speed from how far the cue ball
 // really went against the plan's way (c.compare.travel), then the position. Said 2.3 s after the shot, once late calls are in.
 function touchWord(q) { return q == null ? null : q >= 1.6 ? 'Way too hard' : q >= 1.2 ? 'A little too hard' : q > 0.83 ? 'Good speed' : q > 0.6 ? 'A little soft' : 'Way too soft'; }
+// V4.4 (owner, Dec 27 23:10: "you click coaching in the UI, and then you put live coach or coaching review. If it's coaching
+// review, then you only get the 2D table view ... the balls on the table, and you get the result"): in Coaching review the
+// coach plans every shot in the background and shows nothing during play; after the session each shot is reviewed
+const coachQuiet = () => A.mode === 'coach' && A.coachStyle === 'review';
 function coachSay(c) {
-  if (!c || A.mode !== 'coach' || A.stest || c.shot === 'safety') return;
+  if (!c || A.mode !== 'coach' || A.stest || c.shot === 'safety' || coachQuiet()) return;
   const cut = c.fit && c.fit.cut, q = c.compare ? c.compare.travel : null, tw = c.madeA || cut ? touchWord(q) : null;
   const top = !c.madeA ? ['Missed' + (cut === 'overcut' ? ': hit it fuller' : cut === 'undercut' ? ': hit it thinner' : ''), 'no'] : c.landed === 'green' ? ['Good shape', 'ok'] : c.landed === 'yellow' ? ['Shape, just', 'mid'] : c.landed === 'out' ? ['Made, no shape', 'out'] : ['Made', 'ok'];
   const low = tw ? tw + (q >= 1.2 ? ': softer next time' : q <= 0.83 ? ': a bit more stroke' : '') : '';
@@ -2035,7 +2068,7 @@ function drawCoach(c, S2, F) {
   try { drawCoach1(c, S2, F); } catch (e) { c.restore(); if (!CO.drawErr) { CO.drawErr = 1; dbg('error', { m: 'coach draw ' + String(e && e.message || e).slice(0, 120) }); } }
 }
 function drawCoach1(c, S2, F) {
-  const p = CO.plan; if (!p || A.stest) return; // (a stroke test: nothing planned on the screen)
+  const p = CO.plan; if (!p || A.stest || coachQuiet()) return; // (a stroke test: nothing planned on the screen; V4.4 Coaching review: nothing during play)
   // the plan stays on the screen through the shot and until the next one is made, faint (owner, Nov 9: to see the cue ball's
   // real path against the planned one and the zone): full while the balls are still where the plan had them
   const now = A.tk.balls(), same = CO.balls && !CO.balls.some(b => b.n < 100 && !now.some(t => t.num === b.n && Math.hypot(t.x - b.x, t.y - b.y) < 1.5));
@@ -2092,6 +2125,13 @@ function drawCoach1(c, S2, F) {
     c.stroke(); c.setLineDash([]);
     // (the cue ball's line after the hit: solid, a thin dark edge so it reads on the cloth)
     c.beginPath(); p.path.pts.forEach((q, i) => { const a = S2(A.cam.proj(q[0], q[1], A.P.R)); i ? c.lineTo(a[0], a[1]) : c.moveTo(a[0], a[1]); }); c.lineWidth = 2.6; c.strokeStyle = 'rgba(11,16,20,.4)'; c.stroke(); c.lineWidth = 1.3; c.strokeStyle = 'rgba(244,241,232,.95)'; c.stroke();
+    // (V4.4, owner Dec 27 23:02: on a hard shot, the safe option beside it, thin and blue, only when it is nearly as good: the
+    // cue ball's way to the object ball, the object ball's way, and where the cue ball stops; "Safe option" in the words)
+    const sf = p.path.safe; if (sf && sf.pre && sf.pre.length > 1) {
+      const line = (q, w, col, dash) => { if (!q || q.length < 2) return; c.setLineDash(dash || []); c.beginPath(); q.forEach((z, i) => { const a = S2(A.cam.proj(z[0], z[1], A.P.R)); i ? c.lineTo(a[0], a[1]) : c.moveTo(a[0], a[1]); }); c.lineWidth = w; c.strokeStyle = col; c.stroke(); c.setLineDash([]); };
+      line(sf.pre, 1, 'rgba(120,180,255,.7)', [3, 4]); line(sf.pts, 1, 'rgba(120,180,255,.7)'); line(sf.ob, 1, 'rgba(120,180,255,.45)', [2, 3]);
+      if (sf.p) { const e = S2(A.cam.proj(sf.p[0], sf.p[1], A.P.R)); c.beginPath(); c.arc(e[0], e[1], 5, 0, Math.PI * 2); c.strokeStyle = 'rgba(120,180,255,.85)'; c.lineWidth = 1.2; c.stroke(); }
+    }
   }
   // V3.29: the two lines every player can check at the table, from the ghost ball: the stun line (the tangent line, where a
   // cue ball with no follow or draw at the hit goes, Dr. Dave's 90° rule) and the roll line (where a rolling one ends up, the
@@ -2155,6 +2195,10 @@ function coachNoShot(c, F, ns) {
 // against the player's own makes ("Make 100%" was common).
 function coachTipWords(st) {
   const tv = st.tipsV != null ? st.tipsV : Math.round((st.tip || 0) / 0.17), tk = st.tips || 0, n = k => (Math.abs(k) === 1 ? '1 tip' : Math.abs(k) + ' tips');
+  // (V4.4, owner Dec 27 22:58: the common terms, named by what the cue ball does when it gets to the ball, then how to hit it:
+  // "Stun: 1 tip low", "Rolling ball: center", "Draw: 2 tips low, 1 right")
+  if (st.name) { const NM = { draw: 'Draw', 'stun-draw': 'Stun-draw', stun: 'Stun', 'stun-follow': 'Stun-follow', 'rolling ball': 'Rolling ball', follow: 'Follow' }[st.name] || st.name;
+    return NM + ': ' + (tv > 0 ? n(tv) + ' high' : tv < 0 ? n(tv) + ' low' : 'center') + (tk ? ', ' + n(tk) + ' ' + (tk > 0 ? 'right' : 'left') : ''); }
   return (tv > 0 ? n(tv) + ' of follow' : tv < 0 ? n(tv) + ' of draw' : 'center ball') + (tk ? ', ' + n(tk) + ' ' + (tk > 0 ? 'right' : 'left') : '');
 }
 // the cue ball's state when it reaches the object ball (stun, rolling, still drawing, part follow), from the tip, the speed
@@ -2172,7 +2216,8 @@ function coachWhy(pa, st, n) {
   if (!pa || !pa.why || pa.shot === 'safety') return '';
   const cb = (CO.balls && CO.balls.find(b => b.n === 0)) || (CO.plan && CO.plan.inHand && CO.plan.spot ? { x: CO.plan.spot[0], y: CO.plan.spot[1] } : null), dl = cb && pa.ghost ? Math.hypot(pa.ghost[0] - cb.x, pa.ghost[1] - cb.y) : 30, k = coachContact(st, dl);
   // (V4.1: short, and no distance: the distance is in the speed word, learned from the player's own shots)
-  const line = { stun: 'Stun: off the stun line', roll: 'Rolling: off the roll line', part: 'Between the stun and roll lines', draw: 'Draw: back off the stun line' }[k];
+  const line = st.name ? { stun: 'Along the tangent line', 'stun-draw': 'A little back off the tangent line', draw: 'Back off the tangent line', 'stun-follow': 'Just forward of the tangent line', 'rolling ball': 'The natural rolling angle', follow: 'Forward past the natural angle' }[st.name]
+    : { stun: 'Stun: off the stun line', roll: 'Rolling: off the roll line', part: 'Between the stun and roll lines', draw: 'Draw: back off the stun line' }[k];
   const nx = CO.plan && CO.plan.B ? CO.plan.B.n : null, rails = pa.why.rails ? ', ' + pa.why.rails + ' cushion' + (pa.why.rails > 1 ? 's' : '') : '';
   return line + rails + (nx != null && !pa.noShape ? (pa.why.crosses ? ', across the ' + nx + "'s line" : ', into line for the ' + nx) : '');
 }
@@ -2187,7 +2232,7 @@ function coachStroke(c, F, st, n, pa) {
   const R = 36, x = F.x + 20 + R, y = F.y + F.h - 24 - R;
   const shot = pa && pa.shot || 'pot', what = { pot: 'Pot the ' + n, bank: 'Bank the ' + n, kick: 'Kick at the ' + n, kick2: 'Kick at the ' + n + ', 2 rails', safety: 'Safety on the ' + n }[shot] || 'The ' + n;
   const stroke = coachTipWords(st) + ' · ' + powerWord(st), why = coachWhy(pa, st, n);
-  const note = st.jacked ? 'cue raised, a ball behind' : st.cheat ? 'cheat the pocket: hit it a little ' + st.cheat : pa && pa.tight && pa.tight.length ? 'tight past the ' + pa.tight.join(' and the ') : bzGet() ? '' : 'table not checked: run Table check';
+  const note = pa && pa.safe ? 'Safe option: the thin blue line' : st.jacked ? 'cue raised: keep it simple' : st.cheat ? 'cheat the pocket: hit it a little ' + st.cheat : pa && pa.tight && pa.tight.length ? 'tight past the ' + pa.tight.join(' and the ') : bzGet() ? '' : 'table not checked: run Table check';
   c.font = '700 15px system-ui, -apple-system, sans-serif'; const tw = Math.max(c.measureText(what).width, c.measureText(stroke).width, why ? c.measureText(why).width * 0.8 : 0, note ? c.measureText(note).width * 0.75 : 0);
   const w = Math.min(F.w - 40, 2 * R + 36 + tw), h = 2 * R + 24;
   c.fillStyle = 'rgba(11,16,20,.72)'; c.beginPath(); c.roundRect ? c.roundRect(x - R - 12, y - R - 12, w, h, 14) : c.rect(x - R - 12, y - R - 12, w, h); c.fill();
@@ -2240,8 +2285,18 @@ function coachCalAdd(rec, f) {
   dbg('coach_cal', Object.assign({ n: rec.n, b: e.b }, coachGains()));
 }
 function coachTouchAdd(n, g, q) {
-  if (!(g > 0.2 && g < 5)) return; const a = coachCal(); a.push({ t: Date.now(), g: +g.toFixed(3), q: +q.toFixed(3), ok: 1 }); while (a.length > 40) a.shift();
+  if (!(g > 0.2 && g < 5)) return; const a = coachCal(); a.push({ t: Date.now(), g: +g.toFixed(3), q: +q.toFixed(3), ok: 1, rd: clothRoll() || 4.5 }); while (a.length > 40) a.shift();
   try { localStorage.setItem(CAL_KEY, JSON.stringify(a)); } catch (x) { } dbg('coach_touch', Object.assign({ n, g: +g.toFixed(3), q: +q.toFixed(3) }, coachGains()));
+}
+// V4.4: the cloth, measured from balls rolling to a stop in play (COACH.rollFit), kept across sessions on this phone: the
+// median of the last 60 runs once there are 8, used by the planner, the read-back and the review's replay
+const CLOTH_KEY = KEY + '.cloth';
+function clothList() { try { const a = JSON.parse(localStorage.getItem(CLOTH_KEY) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+function clothRoll() { const a = clothList().map(e => e.a).filter(v => v > 0.5 && v < 15).sort((x, y) => x - y); if (a.length < 8) return null; const m = a.length >> 1; return +Math.max(1.5, Math.min(7, a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2)).toFixed(2); }
+function clothAdd(sh) {
+  if (!A.sess || ['drill'].includes(A.mode)) return; const got = COACH.rollFit(sh.paths || []); if (!got.length) return;
+  const a = clothList(); for (const v of got) a.push({ a: v, t: Date.now() }); while (a.length > 60) a.shift();
+  try { localStorage.setItem(CLOTH_KEY, JSON.stringify(a)); } catch (e) { } dbg('cloth_roll', { n: sh.n, got, now: clothRoll(), runs: a.length });
 }
 function coachGains() {
   const a = coachCal(), med = xs => { const q = xs.slice().sort((x, y) => x - y), m = q.length >> 1; return q.length % 2 ? q[m] : (q[m - 1] + q[m]) / 2; };
@@ -2249,25 +2304,15 @@ function coachGains() {
   const bs = a.map(e => e.b).filter(v => v != null && v > -0.5 && v < 2.5);
   // (V4.1: the speed is the touch learned from where the cue ball went, coachTouchAdd; from 2 shots, pulled toward the
   // simulation's own by n/(n+3), so one odd shot moves the words a little and a run of them moves them a lot)
-  const gs = a.map(e => e.g).filter(v => v != null && v > 0.2 && v < 5), gm = gs.length < 2 ? 1 : Math.exp(Math.log(Math.min(2.5, Math.max(0.4, med(gs)))) * gs.length / (gs.length + 3));
+  // (V4.4: only touch read against the cloth the planner uses now: before the cloth was measured, the planner's ball rolled
+  // about 1.6 times too short on the owner's table, and the touch learned that as "you hit harder than you think")
+  const rdNow = clothRoll() || 4.5, sameCloth = e => Math.abs(Math.log((e.rd || 4.5) / rdNow)) < 0.1;
+  const gs = a.filter(sameCloth).map(e => e.g).filter(v => v != null && v > 0.2 && v < 5), gm = gs.length < 2 ? 1 : Math.exp(Math.log(Math.min(2.5, Math.max(0.4, med(gs)))) * gs.length / (gs.length + 3));
   // (V4.3: how much the player's speed varies, as a speed: the spread of the travel ratios' logs, halved (travel goes with
   // the speed squared), from 6 shots; the runs then miss by the player's own amount)
-  const qs = a.filter(e => e.ok).map(e => e.q).filter(v => v > 0.15 && v < 6).map(Math.log) /* (V4.3's, made on the plan's pocket only) */, qm = qs.reduce((x, y) => x + y, 0) / Math.max(1, qs.length);
+  const qs = a.filter(e => e.ok && sameCloth(e)).map(e => e.q).filter(v => v > 0.15 && v < 6).map(Math.log) /* (V4.3's, made on the plan's pocket only) */, qm = qs.reduce((x, y) => x + y, 0) / Math.max(1, qs.length);
   const ssd = qs.length >= 6 ? Math.min(0.25, Math.max(0.06, Math.sqrt(qs.reduce((x, y) => x + (y - qm) ** 2, 0) / (qs.length - 1)) / 2)) : null;
   return { speedGain: +gm.toFixed(3), tipGain: +g(bs).toFixed(3), nV: gs.length, nB: bs.length, speedSd: ssd != null ? +ssd.toFixed(3) : null };
-}
-// V4.3 (owner, Dec 27 22:03: "if I'm playing, I'm not really going to reject the plan by tapping a button. I'm just going to
-// play a different shot. So part of it could be the coaching learning ... what they did made more sense"; and the review's
-// question): what the coach has learned of the player's game, as counts: side, a side pocket made where the plan had a
-// corner; direct, a ball potted where the plan had a bank or a kick; and the review's answers (pot: an easier pot; shape:
-// simpler shape; stroke: that stroke is hard for me; see: the table looked different to me, kept for the review only).
-// Turned into the planner's leanings (coach.js PF) a step at a time, capped, so a few answers move it and none rules it.
-const PREF_KEY = KEY + '.coachpref';
-function coachPrefs() { try { const o = JSON.parse(localStorage.getItem(PREF_KEY) || '{}'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } }
-function coachPrefAdd(k, why) { const o = coachPrefs(); o[k] = (o[k] || 0) + 1; try { localStorage.setItem(PREF_KEY, JSON.stringify(o)); } catch (e) { } dbg('coach_pref', Object.assign({ k, why }, o)); }
-function prefLean() {
-  const o = coachPrefs(), n = k => Math.min(5, o[k] || 0);
-  return { makeW: 1 + 0.15 * n('pot'), travelK: 0.008 * n('shape'), diffK: 1 + 0.1 * n('stroke'), sideF: 1 + 0.04 * n('side'), bankK: 1 + 0.08 * n('direct') };
 }
 function coachOpts() {
   const o = {}, ps = ptScale(), st = stStore(); if (ps) o.speeds = [ps.soft, ps.medium, ps.hard];
@@ -2278,7 +2323,8 @@ function coachOpts() {
   // (V3.17, owner Nov 10: the coaching is billiard theory one level up, not the player's own game: the draw test no longer
   // bounds the plan's draw and follow, it is kept for the review; the plan is made for the player's Fargo plus 100)
   o.level = Math.min(800, fargo() + 100);
-  const cg = coachGains(); o.speedGain = cg.speedGain; o.tipGain = cg.tipGain; if (cg.speedSd) o.speedSd = cg.speedSd; o.prefs = prefLean();
+  const rd = clothRoll(); if (rd) o.rollDec = rd;
+  const cg = coachGains(); o.speedGain = cg.speedGain; o.tipGain = cg.tipGain; if (cg.speedSd) o.speedSd = cg.speedSd;
   // (V4.0: how well the ball positions read on this table, from the table check with balls: the plan's leaves are judged
   // with that much doubt; without a check, about twice the checked figure)
   const bz = bzGet(); o.posSd = bz && bz.rms > 0.1 && bz.rms < 1 ? bz.rms : 0.55;

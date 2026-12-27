@@ -77,13 +77,19 @@ test('the review screens in the page: the last session from home, a shot from ab
     assert.deepStrictEqual([pr.title, pr.racks, pr.prac], ['Last practice', true, true]); assert.match(pr.stats, /3\s*tries of a shot set up again/);
     // V4.3: a coached shot: the plan in gold on the drawing, the plan's words and why, what he did, and the question
     await page.evaluate(() => { const v = window.__v3; v.A.lastSess.mode = 'coach'; v.A.lastSess.shots[1].coach = { An: 1, shot: 'pot', plan: { A: 2 }, madeA: true, pocketA: 2, landed: 'out', own: false,
-      compare: { travel: 1.5 }, rv: { pre: [[20, 10], [45, 9.5]], pts: [[45, 9.5], [40, 20]], ghost: [58, 8.6], end: [40, 20], why: 'Stun keeps the cue ball short of the rail', words: 'centre, soft' } }; renderReview(v.A.lastSess, false); });
+      compare: { travel: 1.5 }, tried: 'plan', rv: { pre: [[20, 10], [45, 9.5]], pts: [[45, 9.5], [40, 20]], ghost: [58, 8.6], end: [40, 20], why: 'Stun keeps the cue ball short of the rail', words: 'centre, soft', make: 0.9, next: 0.3, B: 5,
+        balls: [[0, 20, 10], [1, 60, 9], [5, 40, 30]], sim: { ang: Math.atan2(9 - 10, 57.75 - 20), v: 60, a: 0, b: 0, railMu: 0.25, rollDec: 3, cushionRoll: 0.6, pocketSpeed: 0.012 } } }; renderReview(v.A.lastSess, false); });
     await page.click('#sumList .sbtn[data-i="1"]'); await page.waitForSelector('#svCoach:not([hidden])');
     assert.ok(await page.locator('#svTable svg polyline[stroke="#ffd27a"]').count() === 1, 'the planned way in gold');
-    assert.match(await page.textContent('#svCoach'), /Pot the 1.*Why: Stun.*You made the 1.*no shape: a little too hard/s);
+    assert.match(await page.textContent('#svCoach'), /Pot the 1.*Easy pot, hard position.*Why: Stun.*You played the coach's shot\. Made the 1.*No shape: a little too hard/s);
     await page.click('#svCoach [data-cf="other"]'); await page.click('#svCoach [data-cf="shape"]');
-    assert.match(await page.textContent('#svCoach'), /You said: simpler shape/);
-    assert.strictEqual(await page.evaluate(() => JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k => k.endsWith('.coachpref')))).shape), 1);
+    assert.match(await page.textContent('#svCoach'), /You said: i wanted simpler shape/);
+    // V4.4: the answer does not lean the coach (no leanings kept); the coach's shot played out; the balls' places in diamonds
+    assert.strictEqual(await page.evaluate(() => Object.keys(localStorage).filter(k => k.endsWith('.coachpref')).length), 0);
+    await page.click('#svCoach [data-cv="setup"]'); assert.match(await page.textContent('#cvSetup'), /Cue ball.*along.*up/s);
+    await page.click('#svCoach [data-cv="watch"]'); await page.waitForTimeout(400);
+    assert.ok(await page.locator('#svTable [data-b="0"]').getAttribute('transform'), 'the cue ball moves on the drawing');
+    await page.click('#svCoach [data-cf="sim"]'); assert.match(await page.textContent('#svCoach'), /Flagged for a simulation review/);
     await page.click('#svClose');
     assert.deepStrictEqual(errors, []);
   } finally { await browser.close(); srv.close(); }
