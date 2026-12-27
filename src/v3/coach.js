@@ -24,6 +24,21 @@ function coachFactory(sim) {
     // a fast ball must come nearer the pocket's middle to drop (V3.22; Dr. Dave, BD Dec 2004: slower speed, bigger pockets; see
     // core.js): 0.012 in less per in/s over 3 mph, at most 0.8 in
     if (P.pocketSpeed == null) P.pocketSpeed = 0.012;
+    // V4.3 (owner, Dec 27 22:03: "the side pockets are being underutilized"): Dr. Dave (BD Jan 2005, from his pocket
+    // tolerance work, TP 3.5-3.7): the side pocket is the bigger pocket for a ball coming at it nearly head on, the corner the
+    // bigger for a ball along the rail. Before, the side was taken as the smaller pocket at every angle (1.0 in of room
+    // against the corner's 1.4, and a fifth off its ease) and closed to anything past 45 degrees, even a ball sitting just
+    // beside it (13:35 shot 36: the 9 five inches from the side pocket at 48 degrees, planned as a kick; the player made it
+    // in the side). Now its room is 1.6 in head on, shrinking faster with the angle (the square of its cosine: 1.2 at 30
+    // degrees, 0.8 at 45, 0.5 at 55); the angle it takes opens from 45 degrees far away to 65 within 4 in (a ball at the mouth
+    // drops from a steep angle). The corner as before, a little wider when close too.
+    const entryMax = (pk, d) => (pk.corner ? 55 : 45) + (pk.corner ? 10 : 20) * Math.max(0, Math.min(1, (12 - d) / 8));
+    // V4.3 (owner, Dec 27 22:03: "if you do something off of the plan and it doesn't work, it could try to understand why";
+    // the player's review answers and the shots they chose instead of the plan): what this player's game leans to, learned in
+    // the app (coachPrefs): makeW, the weight on the make (an easier pot over a better leave); travelK, more cost for the cue
+    // ball's travel (simpler shape); diffK, harder strokes cost more; sideF, a pot in a side pocket valued more; bankK, banks
+    // and kicks cost more (the player pots it instead)
+    const PF = Object.assign({ makeW: 1, travelK: 0, diffK: 1, sideF: 1, bankK: 1 }, o0.prefs || {});
     // objs: every ball but the cue ball (in the way); ord: the numbered ones in order (an unnamed ball comes as n 100 and up)
     const cue0 = balls.find(b => b.n === 0), objs = balls.filter(b => b.n !== 0), ord = objs.filter(b => b.n > 0 && b.n < 100).sort((a, b) => a.n - b.n);
     // ball in hand (after a scratch, V3.11): no cue ball on the table; the plan puts it where the shot on the lowest ball
@@ -40,17 +55,19 @@ function coachFactory(sim) {
         if (blockers(pt(T), [pk.x, pk.y], [T.n, ...gone]).length) return;
         const nx = pk.corner ? (pk.x < L / 2 ? -1 : 1) / Math.SQRT2 : 0, ny = pk.corner ? (pk.y < W / 2 ? -1 : 1) / Math.SQRT2 : (pk.y < W / 2 ? -1 : 1);
         const entry = Math.acos(Math.max(-1, Math.min(1, (v[0] * nx + v[1] * ny) / vl))) / D2R;
-        if (entry > (pk.corner ? 55 : 45)) return;
+        if (entry > entryMax(pk, vl)) return;
         out.push({ pi, pk, u: unit(v), dist: vl, entry });
       });
       return out;
     }
     // a shot from X on ball T into pocket o: cut, ghost ball, balls in the way, how easy (0..1)
+    // (V4.3, Dec 27 13:35 shot 11: the cue ball half an inch behind the 8, straight at the side pocket, the player made it; the
+    // plan said a kick, because a cue ball within 2.5 in of the ghost ball was no shot. Now only one almost touching it)
     function shot(X, T, o, gone) {
       const G = [T.x - 2 * R * o.u[0], T.y - 2 * R * o.u[1]], aim = sub(G, X), dl = len(aim);
-      if (dl < 2.2 * R) return null;
+      if (dl < 0.3) return null;
       const v = unit(aim), cut = Math.acos(Math.max(-1, Math.min(1, dot(v, o.u)))) / D2R; if (cut > 70) return null;
-      const ease = Math.cos(cut * D2R) ** 1.5 / (1 + (dl / 40) ** 1.3 + (o.dist / 45) ** 1.3) * (o.pk.corner ? 1 : 0.85);
+      const ease = Math.cos(cut * D2R) ** 1.5 / (1 + (dl / 40) ** 1.3 + (o.dist / 45) ** 1.3);
       return { G, v, cut, dl, ease, blk: blockers(X, G, [T.n, ...gone]) };
     }
     // the chance of making a shot (V3.12, owner Nov 9: percentages, not scores): the cue ball's line off by a good amateur's
@@ -63,10 +80,10 @@ function coachFactory(sim) {
     // V3.17 (owner, Nov 10: the coaching teaches the next level up, not the player's own game): o0.level is the Fargo the
     // plan is made for (the app sends the player's own plus 100); 0.09 degrees at 550, halved every 150 points up
     const LEVEL = o0.level > 150 && o0.level < 950 ? o0.level : 550, AIM_SD = 0.09 * Math.pow(2, (550 - LEVEL) / 150) * D2R, OB_SD = 0.6 * D2R;
-    const DIFF_K = Math.pow(2, (550 - LEVEL) / 300); // (hard strokes cost a weaker player more)
+    const DIFF_K = Math.pow(2, (550 - LEVEL) / 300) * Math.max(0.7, Math.min(2, PF.diffK)); // (hard strokes cost a weaker player more)
     function erf(x) { const t = 1 / (1 + 0.3275911 * Math.abs(x)), y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x); return x >= 0 ? y : -y; }
     function pMake(s, o) {
-      const tol = (o.pk.corner ? 1.4 : 1.0) * Math.max(0.35, Math.cos((o.entry || 0) * D2R)), tolA = Math.atan(tol / Math.max(1, o.dist));
+      const ce = Math.cos((o.entry || 0) * D2R), tol = o.pk.corner ? 1.4 * Math.max(0.35, ce) : 1.6 * Math.max(0.2, ce * ce), tolA = Math.atan(tol / Math.max(1, o.dist));
       const sd = Math.hypot(s.dl * AIM_SD / (2 * R * Math.max(0.25, Math.cos(s.cut * D2R))), OB_SD);
       return erf(tolA / (sd * Math.SQRT2));
     }
@@ -166,6 +183,12 @@ function coachFactory(sim) {
     // (V4.0: from the player's own table check with balls, its rms, when there is one: 0.28 in on Nov 17 22:43; without
     // one about twice that, 0.57 in on the same balls with the default outline, so the app sends 0.55)
     const POS_SD = o0.posSd > 0.1 && o0.posSd < 1 ? o0.posSd : 0.3;
+    // V4.3: the speed error in the runs, from the player's own coached shots when there are enough (o0.speedSd: the spread of
+    // how far their cue ball really went against the plan, as a speed); 8% until then. On Dec 27 13:35 the owner's made
+    // shots on plan spread about 20% in speed: a leave that needs the speed exact (across the next shot's line) then counts
+    // for less, and one that comes into the line for more, as the pattern-play books say (Kohler: "always come into the zone,
+    // rather than across it")
+    const SPEED_SD = o0.speedSd > 0.04 && o0.speedSd < 0.3 ? o0.speedSd : 0.08;
     const pathOf = (r, id, fromHit) => { const ht = fromHit && r.hitAt ? r.hitAt.t : -1, q = r.paths[id] || []; return q.filter(z => fromHit === false ? (!r.hitAt || z[0] <= r.hitAt.t) : z[0] >= ht).map(z => [z[1], z[2]]); };
     const mirror = (p, c) => c === 0 ? [2 * R - p[0], p[1]] : c === 1 ? [2 * (L - R) - p[0], p[1]] : c === 2 ? [p[0], 2 * R - p[1]] : [p[0], 2 * (W - R) - p[1]];
     // the other player's best chance after a safety: from where the cue ball stopped, on the lowest ball left, straight in
@@ -179,7 +202,7 @@ function coachFactory(sim) {
         const u = unit(v), G = [T.x - 2 * R * u[0], T.y - 2 * R * u[1]], aim = sub(G, [cb.x, cb.y]), dl = len(aim); if (dl < 2.2 * R || blk([cb.x, cb.y], G, [0, T.id])) return;
         const cut = Math.acos(Math.max(-1, Math.min(1, dot(unit(aim), u)))) / D2R; if (cut > 70) return;
         const nx = pk.corner ? (pk.x < L / 2 ? -1 : 1) / Math.SQRT2 : 0, ny = pk.corner ? (pk.y < W / 2 ? -1 : 1) / Math.SQRT2 : (pk.y < W / 2 ? -1 : 1), entry = Math.acos(Math.max(-1, Math.min(1, (v[0] * nx + v[1] * ny) / vl))) / D2R;
-        if (entry > (pk.corner ? 55 : 45)) return;
+        if (entry > entryMax(pk, vl)) return;
         best = Math.max(best, pMake({ dl, cut }, { pk, dist: vl, entry }));
       });
       return best;
@@ -214,14 +237,14 @@ function coachFactory(sim) {
       // and minimize the cue ball's travel (Dr. Dave, BD June 2020: the further it goes, the harder it is to be accurate with
       // direction and distance): 3% less for every 4 ft it travels after the hit
       const travel = r => { const q = after(r); let d = 0; for (let i = 1; i < q.length; i++) d += Math.hypot(q[i][0] - q[i - 1][0], q[i][1] - q[i - 1][1]); return d; };
-      const simple = c => (c.b < -0.1 ? 0.97 : 1) * Math.pow(0.97, Math.abs(Math.round(c.a / TIP))) * (c.r ? Math.pow(0.97, travel(c.r) / 48) : 1);
+      const simple = c => (c.b < -0.1 ? 0.97 : 1) * Math.pow(0.97, Math.abs(Math.round(c.a / TIP))) * (c.r ? Math.pow(0.97 - Math.max(0, Math.min(0.06, PF.travelK)), travel(c.r) / 48) : 1);
       // a harder stroke is harder to make (V3.16, owner Nov 10: three tips of side with full draw on a thin cut is a hard make
       // even for a pro): the aim error grows with side spin (squirt and swerve the player has to allow for), with the tip far
       // from the middle and with speed past medium
       // (V3.19: a tip of side 0.18, was 0.3: the coached level uses some side for shape without it costing much of the make)
       // (V3.22: a bank or a kick multiplies the aim error, every cushion adding its own: Dr. Dave, avoid banks unless they are
       // the only option or very easy; Nov 16 18:02 rated a 2-rail kick at a ball frozen on the rail 76%)
-      const KIND_D = { bank: 1.4, kick: 1.8, kick2: 2.5 };
+      const BK = Math.max(1, Math.min(1.6, PF.bankK)), KIND_D = { bank: 1.4 * BK, kick: 1.8 * BK, kick2: 2.5 * BK };
       const diff = c => (1 + DIFF_K * (0.18 * Math.abs(Math.round(c.a / TIP)) + 1.2 * Math.max(0, Math.abs(c.b) - 0.25) + 0.12 * Math.max(0, c.p - 2))) * (KIND_D[c.kind] || 1);
       const rails = pts => { let n = 0, on = false; for (const p of pts) { const at = p[0] < R + 0.25 || p[0] > L - R - 0.25 || p[1] < R + 0.25 || p[1] > W - R - 0.25; if (at && !on) n++; on = at; } return n; };
       // (V3.16, owner Nov 10: more cushions are good position play when they bring the cue ball into the line; their risk is
@@ -239,7 +262,7 @@ function coachFactory(sim) {
           // balls a quarter inch changed the stroke on 3 of 4 layouts before, Dec 27)
           const R0 = rng(7919 + 104729 * ((c.nN || 0) + i));
           // (the speed error grows past medium: shots near the top of the speed range are harder to control, Tom Ross)
-          const ea = gauss(R0) * AIM_SD * diff(c), ev = 1 + gauss(R0) * 0.08 * (1 + 0.15 * Math.max(0, c.p - 2)), es = gauss(R0) * 0.05, et = gauss(R0) * 0.05;
+          const ea = gauss(R0) * AIM_SD * diff(c), ev = 1 + gauss(R0) * SPEED_SD * (1 + 0.15 * Math.max(0, c.p - 2)), es = gauss(R0) * 0.05, et = gauss(R0) * 0.05;
           const r = runAll(c.ang + ea, MPH[c.p] * 17.6 * ev, c.a + es, Math.max(-0.55, Math.min(0.55, c.b + et)), c.init);
           if (c.kind === 'safety') { const ok = r.firstHit === A.n && !r.pocketed.some(z => z.id === 0) && (r.railAfter || r.pocketed.length); if (ok) { legal++; opp += oppBest(r); } continue; }
           if (!potted(r)) continue; made++;
@@ -263,7 +286,7 @@ function coachFactory(sim) {
         // (V3.13, Nov 8 20:50: plans made the ball and left the cue ball out of the zone): the leave counts more
         // (V3.19, owner Nov 11: this is coaching, position first: the leave weighs 0.7, was 0.6; the make still multiplies all
         // of it, so a long shot at a low make is not taken for a good leave)
-        c.pMake = c.nMade / c.nN; c.pNext = c.nMade ? c.nQ / c.nMade : 0; c.value = c.pMake * (0.3 + 0.7 * c.pNext) * simple(c) * (c.rf || 1); return c;
+        c.pMake = c.nMade / c.nN; c.pNext = c.nMade ? c.nQ / c.nMade : 0; c.value = Math.pow(c.pMake, Math.max(1, Math.min(2.5, PF.makeW))) * (0.3 + 0.7 * c.pNext) * simple(c) * (c.rf || 1) * (c.kind === 'pot' && c.o && c.o.pk && !c.o.pk.corner ? Math.max(1, Math.min(1.25, PF.sideF)) : 1); return c;
       };
       // the aim in the middle of the angles that pot it (V3.16: the first angle found that pots can sit at the edge, where
       // half the player's small errors miss; a player allows for throw by feel and aims at the middle)

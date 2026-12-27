@@ -2,7 +2,7 @@
 // Watch: find the table, then every look runs the ball finder on the table strip, maps the balls to table inches and
 // hands them to the tracker (src/track.js), which keeps each ball's name and calls the shots. The screen shows what the
 // tracker knows; a tap on a ball renames it. Everything is written to the debug log for Save debug.
-const VERSION = 'V4.2.0';
+const VERSION = 'V4.3.0';
 const $ = s => document.querySelector(s);
 const KEY = 'chalkline.v3', BASE = new URL('./', location.href).href;
 const BALLCOL = ['#f4f1e8', '#e8c11d', '#2a52c9', '#d03a2f', '#6a3fa0', '#e8782a', '#1f8a4c', '#8c2433', '#16181b', '#e8c11d', '#2a52c9', '#d03a2f', '#6a3fa0', '#e8782a', '#1f8a4c', '#8c2433'];
@@ -942,6 +942,48 @@ function watchStart() {
   const frame = () => { if (!A.live || A.phase !== 'run') { W.on = false; dbg('watch_stop', {}); return; } try { watchFrame(); } catch (e) { dbg('error', { m: 'watch ' + String(e && e.message || e).slice(0, 120) }); } next(); };
   next();
 }
+// ---------- the cue laid on the table (V4.3, owner Dec 27 22:03: "if the cue is on the table and is steady, it should be at
+// least drawn into the 2D view ... so I could see, okay, yes, I am seeing this in the same way that the coach is telling me")
+// In the watcher's small picture, every third frame while no shot runs, in the top view: the pixels on the cloth that are
+// not cloth and not a ball (a ball's spot and a little round it left out), and the straight line through most of them
+// (a vote over 90 directions). It is a cue when that line runs unbroken for 45 px or more (about a foot and a half) and is
+// thin: little not-cloth in a band a few pixels either side (an arm or a body is wide). Held still (five finds in 0.7 s
+// within 1.5 in and 3 degrees) it is drawn in the top view, at the height of a cue lying on the cloth, until it moves or
+// goes. Only drawn: it decides nothing.
+const CUEL = { f: 0, hist: [], show: null, err: 0 };
+function cueLie(img, t) {
+  const tk = A.tk, W = WATCH; if (!tk || !A.cam || !A.cloth || !W.mask || tk.S.phase === 'shot') { CUEL.hist = []; return; }
+  const d = img.data || img, w = W.w, h = W.h, k = w / W.box[2], bz = [];
+  for (const b of tk.balls()) { const p = A.cam.proj(b.x, b.y, A.P.R); bz.push([(p[0] - W.box[0]) * k, (p[1] - W.box[1]) * k, A.cam.ballRad(b.x, b.y, A.P.R, A.P.R) * k + 2.5]); }
+  const xs = [], ys = [];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x += 2) {
+    const i = y * w + x; if (!W.mask[i >> 1]) continue; const o = i * 4; if (clothOf(d[o], d[o + 1], d[o + 2])) continue;
+    if (bz.some(b => (x - b[0]) ** 2 + (y - b[1]) ** 2 < b[2] * b[2])) continue; xs.push(x); ys.push(y);
+  }
+  const n = xs.length; if (n < 25 || n > 2500) { CUEL.hist = CUEL.hist.filter(q => t - q.t < 700); return; }
+  const NA = 90, RM = Math.ceil(Math.hypot(w, h)), acc = new Uint16Array(NA * (2 * RM + 1)), cs = [], sn = [];
+  for (let a = 0; a < NA; a++) { cs.push(Math.cos(a * Math.PI / NA)); sn.push(Math.sin(a * Math.PI / NA)); }
+  let bi = 0, bv = 0;
+  for (let j = 0; j < n; j++) for (let a = 0; a < NA; a++) { const r = Math.round(xs[j] * cs[a] + ys[j] * sn[a]) + RM, q = a * (2 * RM + 1) + r; if (++acc[q] > bv) { bv = acc[q]; bi = q; } }
+  const a = Math.floor(bi / (2 * RM + 1)), rho = bi % (2 * RM + 1) - RM, c = cs[a], s0 = sn[a];
+  // the inliers along the line, and the longest unbroken run (gaps up to 4 px: every other pixel is looked at)
+  const along = []; for (let j = 0; j < n; j++) if (Math.abs(xs[j] * c + ys[j] * s0 - rho) <= 1.3) along.push(-xs[j] * s0 + ys[j] * c);
+  along.sort((p, q) => p - q); let r0 = 0, best = [0, 0, 0];
+  for (let j = 1; j <= along.length; j++) if (j === along.length || along[j] - along[j - 1] > 4) { const len = along[j - 1] - along[r0]; if (len > best[2]) best = [along[r0], along[j - 1], len]; r0 = j; }
+  if (best[2] < 45) return;
+  let inl = 0, band = 0;
+  for (let j = 0; j < n; j++) { const u = -xs[j] * s0 + ys[j] * c; if (u < best[0] || u > best[1]) continue; const dd = Math.abs(xs[j] * c + ys[j] * s0 - rho); if (dd <= 1.3) inl++; else if (dd <= 6) band++; }
+  if (band > 0.6 * inl) return;
+  const pt = u => [rho * c - u * s0, rho * s0 + u * c], toT = p => A.cam.unproj(W.box[0] + p[0] / k, W.box[1] + p[1] / k, 0.6);
+  const e0 = toT(pt(best[0])), e1 = toT(pt(best[1])); if (![...e0, ...e1].every(Number.isFinite)) return;
+  CUEL.hist.push({ t, a: e0, b: e1 }); CUEL.hist = CUEL.hist.filter(q => t - q.t < 700);
+  const H = CUEL.hist; if (H.length < 5) return;
+  const mid = q => [(q.a[0] + q.b[0]) / 2, (q.a[1] + q.b[1]) / 2], ang = q => Math.atan2(q.b[1] - q.a[1], q.b[0] - q.a[0]), m0 = mid(H[H.length - 1]), a0 = ang(H[H.length - 1]);
+  const dAng = q => { let x = Math.abs(ang(q) - a0) % Math.PI; return Math.min(x, Math.PI - x); };
+  if (!H.every(q => Math.hypot(mid(q)[0] - m0[0], mid(q)[1] - m0[1]) < 1.5 && dAng(q) < 3 * Math.PI / 180)) return;
+  if (!CUEL.show || performance.now() - CUEL.show.at > 3000) dbgOnce('cue_lie', 3000, { a: e0.map(r1), b: e1.map(r1), px: Math.round(best[2]) });
+  CUEL.show = { a: e0, b: e1, at: performance.now() };
+}
 const clothOf = (r, g, b) => { if (!A.cloth) return true; const [h, s] = rgb2hsv(r, g, b), d = Math.abs(((h - A.cloth.h) % 360 + 540) % 360 - 180); return s > 0.2 && d < 28; };
 function watchFrame() {
   const W = WATCH, t0 = performance.now(); if (document.hidden || !vid.videoWidth) return;
@@ -966,6 +1008,7 @@ function watchFrame() {
   for (const c of W.clips) if (!c.done && t <= c.until && (A.strokeCheck || W.fc % 2 === 0)) c.frames.push(fr);
   for (const c of W.clips) if (!c.done && t > c.until) clipEnd(c);
   W.clips = W.clips.filter(c => !c.done);
+  if (A.mode === 'coach' && A.view === 'top' && (++CUEL.f % 3 === 0)) { try { cueLie(img, t); } catch (e) { if (!CUEL.err) { CUEL.err = 1; dbg('error', { m: 'cue lie ' + String(e && e.message || e).slice(0, 120) }); } } }
   try { strokeFrame(img, t); } catch (e) { if (!STK.err) { STK.err = 1; dbg('error', { m: 'stroke ' + String(e && e.message || e).slice(0, 120) }); } }
   try { folFrame(img, t0 / 1000); } catch (e) { if (!FOL.err) { FOL.err = 1; dbg('error', { m: 'follow ' + String(e && e.message || e).slice(0, 120) }); } }
   W.n++; W.ms += performance.now() - t0; W.nc += fr.nc; W.ch += fr.ch;
@@ -1740,6 +1783,16 @@ function drawTop(c, F) {
   for (const pk of P.pockets) { const p = T.proj(pk.x, pk.y); c.fillStyle = '#050607'; c.beginPath(); c.arc(p[0], p[1], (pk.corner ? 2.5 : 2.2) * s, 0, Math.PI * 2); c.fill(); c.strokeStyle = 'rgba(255,255,255,.08)'; c.lineWidth = 1; c.stroke(); }
   // the plan and the balls, drawn by the same code as on the camera picture, with the top view as the camera
   const cam = A.cam, F2 = { k: 1, x: 0, y: 0, w: F.w, h: F.h }, S2 = p => p;
+  // the cue laid on the table (cueLie), while it is held still: a light shaft with a dark edge, the tip end (the one nearer
+  // the cue ball) blue like chalk
+  const cl = CUEL.show; if (cl && performance.now() - cl.at < 450 && A.tk.S.phase !== 'shot') {
+    const cb = A.tk.balls().find(b => b.num === 0), dA = cb ? Math.hypot(cl.a[0] - cb.x, cl.a[1] - cb.y) : 0, dB = cb ? Math.hypot(cl.b[0] - cb.x, cl.b[1] - cb.y) : 1, tip = dA < dB ? cl.a : cl.b, butt = dA < dB ? cl.b : cl.a;
+    const p0 = T.proj(tip[0], tip[1]), p1 = T.proj(butt[0], butt[1]); c.save(); c.lineCap = 'round';
+    c.strokeStyle = 'rgba(20,14,8,.55)'; c.lineWidth = Math.max(4, 0.75 * s); c.beginPath(); c.moveTo(p0[0], p0[1]); c.lineTo(p1[0], p1[1]); c.stroke();
+    const gq = c.createLinearGradient(p0[0], p0[1], p1[0], p1[1]); gq.addColorStop(0, '#f1e4c8'); gq.addColorStop(1, '#a8794a');
+    c.strokeStyle = gq; c.lineWidth = Math.max(2.5, 0.5 * s); c.beginPath(); c.moveTo(p0[0], p0[1]); c.lineTo(p1[0], p1[1]); c.stroke();
+    c.fillStyle = '#3d7bd9'; c.beginPath(); c.arc(p0[0], p0[1], Math.max(2, 0.3 * s), 0, Math.PI * 2); c.fill(); c.restore();
+  }
   A.cam = T; A.topOn = true;
   try { drawCoach(c, S2, F2); drawBalls(c, S2, F2); } finally { A.cam = cam; A.topOn = false; }
 }
@@ -1876,7 +1929,8 @@ function coachShotEnd(sh, row, row1) {
       // travelled after the object ball against the plan's way. Travel goes about with the speed squared, so the speed the
       // player's word really gave, in the simulation's terms, is the plan's speed times the root of the ratio; over the
       // speed that word has for a player of the simulation's own touch, it is the player's touch for that shot)
-      const sk = p.path.stroke; if (sk && sk.wordBase > 0 && sk.mph > 0 && plen(plan) >= 8 && !sh.scratch && ['pot', 'bank'].includes(p.path.shot)) coachTouchAdd(sh.n, sk.mph * Math.sqrt(ratio) / sk.wordBase, ratio);
+      const sk = p.path.stroke; // (V4.3: only a ball made in the plan's pocket: on Dec 27 13:35 misses and other pockets gave ratios of 4, from another shot)
+      if (sk && sk.wordBase > 0 && sk.mph > 0 && plen(plan) >= 8 && !sh.scratch && madeA && madeA.pocket === p.A.pocket && ['pot', 'bank'].includes(p.path.shot)) coachTouchAdd(sh.n, sk.mph * Math.sqrt(ratio) / sk.wordBase, ratio);
     }
   }
   // where it stopped against the perfect spot: long or short along the way the plan had the cue ball going there, and to the side
@@ -1888,6 +1942,18 @@ function coachShotEnd(sh, row, row1) {
     c.stop = { off: r1(Math.hypot(d[0], d[1])), along: u ? r1(d[0] * u[0] + d[1] * u[1]) : null, side: u ? r1(d[1] * u[0] - d[0] * u[1]) : null };
   }
   if (sh.scratch) CO.scratchT = A.tk.S.t; // ball in hand next
+  // V4.3: the player's own choice, made, against the plan: a side pocket where it had a corner; potted where it had a bank or
+  // a kick (learned, coachPrefAdd)
+  if (madeA && p.A.pocket != null && madeA.pocket != null && madeA.pocket !== p.A.pocket && !sh.scratch) {
+    const pk = A.P.pockets[madeA.pocket], pp = A.P.pockets[p.A.pocket]; c.own = true;
+    if (pk && pp && !pk.corner && pp.corner) coachPrefAdd('side', sh.n);
+    if (p.path && ['bank', 'kick', 'kick2'].includes(p.path.shot)) coachPrefAdd('direct', sh.n);
+  }
+  // for the review after the session (V4.3, owner Dec 27 22:03: "the coach looks at what it thinks you should have done versus
+  // what you did. Give the why"): the balls before, the planned cue ball's way, the ghost ball, the why, kept small
+  { const thin = (q, k) => { if (!q || !q.length) return null; const o = []; const st0 = Math.max(1, Math.ceil(q.length / k)); for (let i = 0; i < q.length; i += st0) o.push(q[i].map(r1)); const z = q[q.length - 1]; o.push(z.map(r1)); return o; };
+    c.rv = { balls: (st.balls || []).map(b => [b.n, r1(b.x), r1(b.y)]), pts: thin(p.path && p.path.pts, 30), pre: thin(p.path && p.path.pre, 12), ghost: p.path && p.path.ghost ? p.path.ghost.map(r1) : null, end: p.path && p.path.p ? p.path.p.map(r1) : null,
+      why: p.path && p.path.stroke ? coachWhy(p.path, p.path.stroke, p.A.n) : '', words: p.path && p.path.stroke ? coachTipWords(p.path.stroke) + ' · ' + powerWord(p.path.stroke) : '', B: p.B ? p.B.n : null }; }
   row1.coach = c; dbg('coach_shot', Object.assign({ n: sh.n }, c)); setTimeout(() => coachSay(c), 2300);
   fitStart(sh, p, c, st.balls);
 }
@@ -2174,7 +2240,7 @@ function coachCalAdd(rec, f) {
   dbg('coach_cal', Object.assign({ n: rec.n, b: e.b }, coachGains()));
 }
 function coachTouchAdd(n, g, q) {
-  if (!(g > 0.2 && g < 5)) return; const a = coachCal(); a.push({ t: Date.now(), g: +g.toFixed(3), q: +q.toFixed(3) }); while (a.length > 40) a.shift();
+  if (!(g > 0.2 && g < 5)) return; const a = coachCal(); a.push({ t: Date.now(), g: +g.toFixed(3), q: +q.toFixed(3), ok: 1 }); while (a.length > 40) a.shift();
   try { localStorage.setItem(CAL_KEY, JSON.stringify(a)); } catch (x) { } dbg('coach_touch', Object.assign({ n, g: +g.toFixed(3), q: +q.toFixed(3) }, coachGains()));
 }
 function coachGains() {
@@ -2184,7 +2250,24 @@ function coachGains() {
   // (V4.1: the speed is the touch learned from where the cue ball went, coachTouchAdd; from 2 shots, pulled toward the
   // simulation's own by n/(n+3), so one odd shot moves the words a little and a run of them moves them a lot)
   const gs = a.map(e => e.g).filter(v => v != null && v > 0.2 && v < 5), gm = gs.length < 2 ? 1 : Math.exp(Math.log(Math.min(2.5, Math.max(0.4, med(gs)))) * gs.length / (gs.length + 3));
-  return { speedGain: +gm.toFixed(3), tipGain: +g(bs).toFixed(3), nV: gs.length, nB: bs.length };
+  // (V4.3: how much the player's speed varies, as a speed: the spread of the travel ratios' logs, halved (travel goes with
+  // the speed squared), from 6 shots; the runs then miss by the player's own amount)
+  const qs = a.filter(e => e.ok).map(e => e.q).filter(v => v > 0.15 && v < 6).map(Math.log) /* (V4.3's, made on the plan's pocket only) */, qm = qs.reduce((x, y) => x + y, 0) / Math.max(1, qs.length);
+  const ssd = qs.length >= 6 ? Math.min(0.25, Math.max(0.06, Math.sqrt(qs.reduce((x, y) => x + (y - qm) ** 2, 0) / (qs.length - 1)) / 2)) : null;
+  return { speedGain: +gm.toFixed(3), tipGain: +g(bs).toFixed(3), nV: gs.length, nB: bs.length, speedSd: ssd != null ? +ssd.toFixed(3) : null };
+}
+// V4.3 (owner, Dec 27 22:03: "if I'm playing, I'm not really going to reject the plan by tapping a button. I'm just going to
+// play a different shot. So part of it could be the coaching learning ... what they did made more sense"; and the review's
+// question): what the coach has learned of the player's game, as counts: side, a side pocket made where the plan had a
+// corner; direct, a ball potted where the plan had a bank or a kick; and the review's answers (pot: an easier pot; shape:
+// simpler shape; stroke: that stroke is hard for me; see: the table looked different to me, kept for the review only).
+// Turned into the planner's leanings (coach.js PF) a step at a time, capped, so a few answers move it and none rules it.
+const PREF_KEY = KEY + '.coachpref';
+function coachPrefs() { try { const o = JSON.parse(localStorage.getItem(PREF_KEY) || '{}'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } }
+function coachPrefAdd(k, why) { const o = coachPrefs(); o[k] = (o[k] || 0) + 1; try { localStorage.setItem(PREF_KEY, JSON.stringify(o)); } catch (e) { } dbg('coach_pref', Object.assign({ k, why }, o)); }
+function prefLean() {
+  const o = coachPrefs(), n = k => Math.min(5, o[k] || 0);
+  return { makeW: 1 + 0.15 * n('pot'), travelK: 0.008 * n('shape'), diffK: 1 + 0.1 * n('stroke'), sideF: 1 + 0.04 * n('side'), bankK: 1 + 0.08 * n('direct') };
 }
 function coachOpts() {
   const o = {}, ps = ptScale(), st = stStore(); if (ps) o.speeds = [ps.soft, ps.medium, ps.hard];
@@ -2195,7 +2278,7 @@ function coachOpts() {
   // (V3.17, owner Nov 10: the coaching is billiard theory one level up, not the player's own game: the draw test no longer
   // bounds the plan's draw and follow, it is kept for the review; the plan is made for the player's Fargo plus 100)
   o.level = Math.min(800, fargo() + 100);
-  const cg = coachGains(); o.speedGain = cg.speedGain; o.tipGain = cg.tipGain;
+  const cg = coachGains(); o.speedGain = cg.speedGain; o.tipGain = cg.tipGain; if (cg.speedSd) o.speedSd = cg.speedSd; o.prefs = prefLean();
   // (V4.0: how well the ball positions read on this table, from the table check with balls: the plan's leaves are judged
   // with that much doubt; without a check, about twice the checked figure)
   const bz = bzGet(); o.posSd = bz && bz.rms > 0.1 && bz.rms < 1 ? bz.rms : 0.55;
@@ -2329,6 +2412,10 @@ function drawBalls(c, S2, F) {
     const f = FOL.S && b.state !== 'hidden' ? FOL.S.balls.get(b.key) : null;
     if (f && f.moving && !f.lost && !f.miss && now - f.t < 0.12) { const q = folToTable(f.x, f.y); x = q[0]; y = q[1]; }
     else if (b.state === 'moving') { const dt = Math.min(0.3, Math.max(0, now - tk.S.t)); x = Math.min(P.L - P.R, Math.max(P.R, x + b.vx * dt)); y = Math.min(P.W - P.R, Math.max(P.R, y + b.vy * dt)); }
+    // (V4.3, top view: a ball the camera puts on or past a cushion is drawn on the cloth, against it, unless it is in a pocket's
+    // mouth. Seen Dec 27 13:35: the 1 at the far side pocket drawn on the rail; the camera's place for a far ball can be an
+    // inch or two out.)
+    if (A.topOn && !P.pockets.some(pk => Math.hypot(x - pk.x, y - pk.y) < pk.r + 3)) { x = Math.min(P.L - P.R, Math.max(P.R, x)); y = Math.min(P.W - P.R, Math.max(P.R, y)); }
     const s = S2(A.cam.proj(x, y, P.R)), r = Math.max(5, A.cam.ballRad(x, y, P.R, P.R) * F.k) + 1;
     const col = b.num == null ? 'rgba(234,241,244,.75)' : b.sure ? '#59d6e8' : '#ffb84d';
     const t = b.num == null ? '?' : (b.num === 0 ? 'Q' : String(b.num)) + (b.sure ? '' : '?');

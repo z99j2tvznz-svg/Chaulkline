@@ -75,6 +75,16 @@ test('the review screens in the page: the last session from home, a shot from ab
     const pr = await page.evaluate(() => { const v = window.__v3; v.A.lastSess.mode = 'practice'; renderReview(v.A.lastSess, false);
       return { title: document.querySelector('#sumTitle').textContent, racks: document.querySelector('#sumRackCard').hidden, stats: document.querySelector('#sumStats').textContent, prac: !!document.querySelector('#pracBtn') }; });
     assert.deepStrictEqual([pr.title, pr.racks, pr.prac], ['Last practice', true, true]); assert.match(pr.stats, /3\s*tries of a shot set up again/);
+    // V4.3: a coached shot: the plan in gold on the drawing, the plan's words and why, what he did, and the question
+    await page.evaluate(() => { const v = window.__v3; v.A.lastSess.mode = 'coach'; v.A.lastSess.shots[1].coach = { An: 1, shot: 'pot', plan: { A: 2 }, madeA: true, pocketA: 2, landed: 'out', own: false,
+      compare: { travel: 1.5 }, rv: { pre: [[20, 10], [45, 9.5]], pts: [[45, 9.5], [40, 20]], ghost: [58, 8.6], end: [40, 20], why: 'Stun keeps the cue ball short of the rail', words: 'centre, soft' } }; renderReview(v.A.lastSess, false); });
+    await page.click('#sumList .sbtn[data-i="1"]'); await page.waitForSelector('#svCoach:not([hidden])');
+    assert.ok(await page.locator('#svTable svg polyline[stroke="#ffd27a"]').count() === 1, 'the planned way in gold');
+    assert.match(await page.textContent('#svCoach'), /Pot the 1.*Why: Stun.*You made the 1.*no shape: a little too hard/s);
+    await page.click('#svCoach [data-cf="other"]'); await page.click('#svCoach [data-cf="shape"]');
+    assert.match(await page.textContent('#svCoach'), /You said: simpler shape/);
+    assert.strictEqual(await page.evaluate(() => JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k => k.endsWith('.coachpref')))).shape), 1);
+    await page.click('#svClose');
     assert.deepStrictEqual(errors, []);
   } finally { await browser.close(); srv.close(); }
 });

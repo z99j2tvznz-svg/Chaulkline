@@ -279,6 +279,10 @@
     {
       "when": "Nov 1 18:44",
       "why": "a line drill (the 9 balls frozen in a line across the table), not normal play: live 29 of 38 real shots right, 5 real shots thrown out as hand moves (fixed in V3.1.4)"
+    },
+    {
+      "when": "Dec 27 13:35",
+      "why": "Coach me on V4.2.0, 3 racks, 36 shots counted (about 33 real): checked on the pictures but not fully scored yet. Makes look right with 9 called late (the 5 of shot 19 at shot 20); shots 24, 25 and 34 were hand or setup moves; shot 36's 9 went into the far side pocket but was called in the near right corner."
     }
   ],
   "measuring": "V3.4.0"

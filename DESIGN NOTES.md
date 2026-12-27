@@ -2443,3 +2443,46 @@ follow small camera moves and say when it moved too far, but not if it makes any
   far to follow" until they match again (steady_lost / steady_back). Words only: nothing else changes.
 - Not explained by the log: the owner's screen recording stopping before the 5. The app kept looking (759 looks, no
   reload, no crash record), so it was not the page dying.
+
+## V4.3.0 (Dec 27): the coach picks shots more like a player
+
+From the owner's Coach me session of Dec 27 13:35 (V4.2.0, 3 racks, 36 shots, sessions branch 2026-12-27-1335-V4.2.0) and
+his notes: side pockets underused, a ball drawn on the rail, shots that make no sense for the shape they leave, the cue ball
+never coming into the line, and the coach should learn from what he plays instead of a reject button.
+
+- Side pockets (coach.js entryMax, pMake). The planner gave a side pocket less room than a corner at every angle and
+  closed it at 45 degrees. Measured geometry says the opposite near head-on: a side pocket is the bigger target straight
+  in, a corner is bigger along the rail (Dr. Dave Alciatore, Billiards Digest Jan 2005, "pocket tolerance"). Now: corner
+  tolerance 1.4 x max(0.35, cos), side 1.6 x max(0.2, cos squared); the entry limit opens 10 (corner) or 20 (side) degrees
+  more for a ball within a foot of the pocket. The 0.85 side "ease" factor is gone.
+- A ball close to the cue ball (coach.js shot). Within 2.5 in of the contact spot was "no shot", so frozen-ish shots became
+  kicks (13:35 shots 11 and 36, both made by him in the side). Now only under 0.3 in.
+- Replay of the 78 plans of 13:35, old against new planner: side-pocket plans 20 -> 25 of 78 layouts (5 -> 9 of the first
+  34); plans 31 and 77 go from a kick to a pot in the side, as he played them; plans 1-2 go from a kick to the 5 in the side
+  he made it in.
+- Coming into the line, the bigger zone: already in the zone grade (Kohler's pattern-play rules, "always pick the bigger
+  zone", "come into the zone rather than across it"); unchanged here, judged again on the next session.
+- His speed spread (coachGains speedSd). On on-plan makes his cue ball travel varies about 20% (spread of log q / 2), the
+  model assumed 8%. From 6 such shots on, the planner's Monte Carlo uses his spread (0.06 to 0.25), which favours shape with
+  more room.
+- Touch learning only from a make in the plan's pocket (coach_touch entries get ok: 1; older entries are ignored). On 13:35 a
+  miss and another pocket gave q up to 4.2.
+- Learning from his choices (coachPrefs, localStorage KEY + '.coachpref', log coach_pref). No button during play. When he
+  makes the ball another way (another pocket = own; a side pocket where the plan had a corner = 'side'; a straight pot where
+  the plan was a bank or kick = 'direct') it counts one. In the after-session review he can answer "I'd play it another way":
+  an easier pot (pot), simpler shape (shape), that stroke is hard for me (stroke), the table looked different to me (see,
+  logged for the vision review only). prefLean turns the counts into capped leanings: make weight up to 2.5 power, a travel
+  penalty up to 6%, stroke difficulty, side pocket up to 25%, banks and kicks up to 60% harder. One answer is a small step;
+  the coach still decides.
+- After-session review (review.js coachReview, #svCoach). For a coached shot, the plan is drawn in gold on the shot's
+  drawing (cue ball way dashed, ghost ball, the ring, the pocket), with the plan's words and why, what he did, one line on
+  how it went, and the question. Answers are logged as coach_feedback.
+- The cue laid on the table (app.js cueLie, CUEL). In the top view, every third watcher frame while no shot runs: not-cloth
+  pixels inside the table outline, balls left out; a 90-direction line vote; a cue is an unbroken run of 45 px or more (about
+  a foot and a half) that is thin (little not-cloth 2 to 6 px off the line). Five finds in 0.7 s within 1.5 in and 3 degrees
+  draw it in the top view at cue height on the cloth (0.6 in), tip end nearer the cue ball. Only drawn; decides nothing.
+  Not yet seen on a real table: the debug file's cue_lie lines will show how often it is found.
+- Top view: a ball the camera puts on or past a cushion is drawn against it, unless within a pocket's mouth (the 1 at the far
+  side pocket on 13:35 was drawn on the rail).
+- Not done: a questionnaire on how a player wants to be coached; wider research (books, other coaches) is ongoing and goes in
+  by testing each claim against his shots, not as rules.

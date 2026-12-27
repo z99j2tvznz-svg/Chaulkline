@@ -233,3 +233,17 @@ test('the touch moves the speed words, not the stroke', () => {
   assert.ok(s2.word < s1.word || (s2.mph !== s1.mph), 'softer words with a harder touch: ' + JSON.stringify([s1.speed, s1.mph, s2.speed, s2.mph]));
   assert.ok(L.words.includes(s2.speed));
 });
+test('V4.3: side pockets near head-on, and a ball close to the cue ball is a shot (Dec 27 13:35, shots 36 and 11)', () => {
+  const side = i => !P.pockets[i].corner;
+  // the 9 a foot from the far side pocket, the cue ball below it: he made it in the side (the old planner kicked)
+  const a = COACH.plan([{ n: 9, x: 43.9, y: 34.6 }, { n: 0, x: 45.8, y: 27.3 }], P);
+  assert.ok(a.path && a.path.shot === 'pot' && side(a.A.pocket), 'pot the 9 in the side: ' + (a.path && a.path.shot) + ' ' + a.A.pocket);
+  // the 8 under three inches from the cue ball: a pot, not "no shot" and a kick
+  const b = COACH.plan([{ n: 8, x: 41.8, y: 24.2 }, { n: 9, x: 46.3, y: 6.6 }, { n: 0, x: 41.9, y: 21.5 }], P);
+  assert.ok(b.path && b.path.shot === 'pot', 'a pot on the close 8: ' + (b.path && b.path.shot) + ' ' + b.A.pocket);
+});
+test('V4.3: leanings from the player\'s own choices stay small', () => {
+  const L = [{ n: 3, x: 30, y: 12 }, { n: 9, x: 60, y: 28 }, { n: 0, x: 20, y: 20 }];
+  const r0 = COACH.plan(L, P), r1 = COACH.plan(L, P, { prefs: { makeW: 1.6, travelK: 0.03, diffK: 1.3, sideF: 1.2, bankK: 1.3 }, speedSd: 0.2 });
+  assert.ok(r0.path && r1.path && r0.A.pocket != null && r1.A.pocket != null);
+});

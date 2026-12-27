@@ -179,6 +179,17 @@ details.card > .card { margin-top: 10px; padding: 10px 0 0; background: none; bo
       <div class="lbl" style="margin:10px 0 8px">Table size</div><div class="seg" id="segFt"></div>
       <div class="lbl" style="margin:12px 0 8px">Ball finder runs on</div><div class="seg" id="segEng"></div><div class="lbl" id="engHint" style="margin-top:8px"></div>
     </details>
+    <div class="card glass"><h2>New in V4.3: the coach picks shots more like a player</h2><ul>
+      <li>Side pockets count properly now. Near head-on a side pocket is easier than a corner, and the coach plays for it. Before, it treated every side pocket as harder than a corner and closed it at a modest angle.</li>
+      <li>A ball close to the cue ball is a shot now. Before, when the cue ball was within a couple of inches of where it needed to be, the coach thought there was no shot and called a kick.</li>
+      <li>The coach learns from what you play. When you make the ball your own way (another pocket, a side pocket, a straight pot where it planned a bank), it leans a little that way next time. It stays the coach: one shot moves it a small step.</li>
+      <li>It plans with your real speed spread. Your on-plan makes vary more in speed than it assumed, so it picks shape with more room for that.</li>
+      <li>Speed learning only uses balls you made in the planned pocket now. A miss or another pocket no longer counts against your touch.</li>
+      <li>In the top view, lay your cue on the table and hold it still for a moment: it is drawn there, so you can check you see the line the way the coach does.</li>
+      <li>After the session, tap a shot in the summary: the coach's plan in gold next to what you did, why, and how it went. Then "Makes sense" or "I'd play it another way", with a reason if you like.</li>
+      <li>Fixed: in the top view a ball near the far rail could be drawn on the rail. It is drawn on the cloth now, unless it is in a pocket's mouth.</li>
+    </ul></div>
+    <details class="card glass"><summary><h2 style="display:inline">Earlier versions</h2></summary>
     <div class="card glass"><h2>New in V4.2: the top view, table first</h2><ul>
       <li>The top view now fills the screen with the table. The status, the stroke and the buttons are small, in a column beside it, and the words after a shot show there too, not over the table.</li>
       <li>Fixed: in the top view the balls flashed and the screen went messy whenever a ball rolled. A drawing error, on every look with a ball moving.</li>
@@ -186,7 +197,6 @@ details.card > .card { margin-top: 10px; padding: 10px 0 0; background: none; bo
       <li>When the table is found for sure and the phone is still, play starts by itself once the rail diamonds confirm the outline. If it is not sure, it asks as before.</li>
       <li>Small moves of the phone were already followed. If the phone moves further than that, the status says so.</li>
     </ul></div>
-    <details class="card glass"><summary><h2 style="display:inline">Earlier versions</h2></summary>
     <div class="card glass"><h2>New in V4.1: the coaching rebuilt</h2><ul>
       <li>The coach learns your touch. After each coached shot it sees how far the cue ball really went against the plan. If your "soft" keeps sending it too far, the words move: very soft, then barely touch it. If it keeps coming up short, they move the other way.</li>
       <li>After the shot, a few plain words: made or missed (hit it thinner or fuller), then way too hard, a little too hard, good speed, a little soft or way too soft, and whether you got shape. No diamonds or percentages.</li>
@@ -359,6 +369,7 @@ details.card > .card { margin-top: 10px; padding: 10px 0 0; background: none; bo
   <div class="lbl" id="svWords"></div>
   <div class="lbl" id="svStroke" hidden></div>
   <div id="svTable"></div>
+  <div id="svCoach" class="card glass" hidden></div>
   <div class="seg" id="svSeg"></div>
   <div id="svMedia"></div>
   <div class="row"><button class="btn" id="svPrev">‹ Shot before</button><button class="btn" id="svNext">Next shot ›</button></div>

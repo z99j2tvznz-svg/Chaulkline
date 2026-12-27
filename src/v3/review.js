@@ -41,6 +41,15 @@ const REVIEW = (() => {
     // the aim (one shot): from the cue ball to where it has to meet the object ball, and on to the pocket
     const am = !tries && aim(s, ft);
     if (am) o.push(`<line x1="${X(am.C[0])}" y1="${Y(am.C[1])}" x2="${X(am.G[0])}" y2="${Y(am.G[1])}" stroke="#ffffff" stroke-width=".25" stroke-dasharray=".6 .6" opacity=".7"/><circle cx="${X(am.G[0])}" cy="${Y(am.G[1])}" r="${P.R}" fill="none" stroke="#ffffff" stroke-width=".2" stroke-dasharray=".5 .5" opacity=".8"/><line x1="${X(am.O[0])}" y1="${Y(am.O[1])}" x2="${X(am.Pk[0])}" y2="${Y(am.Pk[1])}" stroke="#ffb84d" stroke-width=".25" stroke-dasharray="1 .6" opacity=".8"/>`);
+    // V4.3: a coached shot's plan under what happened: the cue ball's planned way dashed in gold, the ghost ball, the pocket
+    const cv = !tries && s.coach && s.coach.rv;
+    if (cv) {
+      const way = (cv.pre || []).concat(cv.pts || []);
+      if (way.length > 1) o.push(`<polyline points="${way.map(q => X(q[0]) + ',' + Y(q[1])).join(' ')}" fill="none" stroke="#ffd27a" stroke-width=".45" stroke-dasharray="1.2 .8" stroke-linejoin="round" opacity=".9"/>`);
+      if (cv.ghost) o.push(`<circle cx="${X(cv.ghost[0])}" cy="${Y(cv.ghost[1])}" r="${P.R}" fill="none" stroke="#ffd27a" stroke-width=".25" stroke-dasharray=".5 .5"/>`);
+      if (cv.end) o.push(`<circle cx="${X(cv.end[0])}" cy="${Y(cv.end[1])}" r="${P.R * 1.6}" fill="none" stroke="#ffd27a" stroke-width=".3"/>`);
+      const pk = s.coach.plan && s.coach.plan.A != null ? P.pockets[s.coach.plan.A] : null; if (pk) o.push(`<circle cx="${X(pk.x)}" cy="${Y(pk.y)}" r="${pk.r + 1}" fill="none" stroke="#ffd27a" stroke-width=".35"/>`);
+    }
     // the balls that did not move, where they rested
     for (const b of s.before || []) if (!moved.has(b[0]) && !madeN.has(b[0])) o.push(ball(b[0], b[1], b[2]));
     // each moving ball: where it started (faint), its path, where it stopped or the pocket it went to
@@ -172,7 +181,7 @@ function renderReview(sess, live) {
   $('#sumRepeats').innerHTML = RV.reps.map((g, i) => { const mk = g.filter(REVIEW.scored).length; return '<button class="srow sbtn" data-g="' + i + '"><b>' + g[0].n + '–' + g[g.length - 1].n + '</b><span>' + g.length + ' tries · ' + (mk ? 'made ' + mk + ' (' + g.map((x, k) => REVIEW.scored(x) ? k + 1 : null).filter(x => x).map(k => k + (k === 1 ? 'st' : k === 2 ? 'nd' : k === 3 ? 'rd' : 'th')).join(', ') + ')' : 'not made') + '</span><i>›</i></button>'; }).join('');
   for (const b of $('#sumRepeats').querySelectorAll('.sbtn')) b.onclick = () => openGroup(+b.dataset.g);
   // (setting up a drill: kept in the debug file, not listed)
-  $('#sumList').innerHTML = sh.length ? sh.map((s, i) => s.notShot === 'setup' ? '' : '<button class="srow sbtn' + (s.notShot ? ' nots' : '') + '" data-i="' + i + '"><b>' + s.n + '</b><span>' + shotWords(s) + '</span><i>›</i></button>').join('') : '<div class="lbl">No shots.</div>';
+  $('#sumList').innerHTML = (sess.mode === 'coach' && sh.some(x => x.coach && x.coach.rv) ? '<div class="lbl" style="margin-bottom:6px">Tap a shot: the coach\'s plan in gold next to what you did, and why.</div>' : '') + (sh.length ? sh.map((s, i) => s.notShot === 'setup' ? '' : '<button class="srow sbtn' + (s.notShot ? ' nots' : '') + '" data-i="' + i + '"><b>' + s.n + '</b><span>' + shotWords(s) + '</span><i>›</i></button>').join('') : '<div class="lbl">No shots.</div>');
   for (const b of $('#sumList').querySelectorAll('.sbtn')) b.onclick = () => openShot(+b.dataset.i);
   $('#sumDbg').hidden = !live; $('#sumAgain').hidden = !live;
 }
@@ -186,6 +195,7 @@ async function openShot(i) {
   const dw = s.drill && typeof DRILL !== 'undefined' ? ' · drill: ' + DRILL.byId(s.drill.id).name + ', ' + DRILL.byId(s.drill.id).word(s.drill.value) + (s.drill.made ? ', made' : ', missed') : '';
   $('#svWords').textContent = shotWords(s) + dw + (!s.drill && am ? ' · ' + (am.cut < 3 ? 'straight in' : 'a ' + am.cut + '° cut') + ' to the ' + makeP(RV.sess.ft || 7).pocketNames[am.pocket] + ', ' + ftIn(am.toPocket) + ' from the pocket' : ''); const sw = REVIEW.strokeWords(s.stroke); $('#svStroke').textContent = sw || ''; $('#svStroke').hidden = !sw;
   $('#svTable').innerHTML = s.paths || s.before ? REVIEW.diagram(s, RV.sess.ft) : '<div class="lbl">No drawing for this shot (sessions before V3.2 kept none).</div>';
+  coachReview(s);
   // (Prev and Next step over drill setup moves, as the list does)
   const listed = j => sh[j] && sh[j].notShot !== 'setup', pv = (() => { for (let j = i - 1; j >= 0; j--) if (listed(j)) return j; return -1; })(), nx = (() => { for (let j = i + 1; j < sh.length; j++) if (listed(j)) return j; return -1; })();
   $('#svPrev').disabled = pv < 0; $('#svNext').disabled = nx < 0; $('#svPrev').onclick = () => openShot(pv); $('#svNext').onclick = () => openShot(nx);
@@ -241,3 +251,32 @@ function renderHistory() {
   $('#histList').innerHTML = h.slice(0, 8).map(x => '<div class="rrow"><b>' + dateWords(x.t0) + (x.mode === 'practice' ? ' · practice' : x.mode === 'coach' ? ' · coaching test' : x.game === 8 ? ' · 8-ball' : '') + '</b><span>' + x.shots + ' shots · ' + x.ballsIn + ' in · ' + REVIEW.pct(x.tries ? x.potted / x.tries : null) + ' made a ball · best run ' + x.bestRun + '</span></div>').join('');
 }
 renderHistory();
+
+// V4.3 (owner, Dec 27 22:03: after the rack, each shot in the top view, "what it thinks you should have done versus what you
+// did. Give the why on those two different things ... and maybe there's like a questionnaire thing"): for a coached shot,
+// the plan (gold on the drawing) and its why, what the player did, a line on how it went, and one question. The answers
+// lean the coach's plans a little (coachPrefAdd: an easier pot, simpler shape, a stroke that is hard for the player);
+// "the table looked different to me" is kept for the review of the debug file (vision). The coach stays the coach: the
+// answers steer it a step at a time, capped.
+function coachReview(s) {
+  const el = $('#svCoach'), c = s.coach; if (!c || !c.rv) { el.hidden = true; el.innerHTML = ''; return; }
+  const P = makeP(RV.sess.ft || 7), pn = i => i != null && P.pocketNames[i] ? P.pocketNames[i] : 'a pocket', esc = t => String(t || '').replace(/[&<>]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[ch]));
+  const what = { pot: 'Pot the ', bank: 'Bank the ', kick: 'Kick at the ', kick2: 'Kick at the ', safety: 'Safety on the ' }[c.shot] || 'Shoot the ';
+  const plan = what + c.An + (c.shot !== 'safety' && c.plan && c.plan.A != null ? ' in the ' + pn(c.plan.A) : '') + (c.rv.words ? ' · ' + c.rv.words : '');
+  const you = c.madeA ? 'You made the ' + c.An + ' in the ' + pn(c.pocketA) + (c.own ? ', your own way' : '') : 'The ' + c.An + ' missed';
+  const tw = c.compare && c.madeA ? touchWord(c.compare.travel) : null;
+  const how = !c.madeA ? (c.fit && c.fit.cut === 'overcut' ? 'Hit it a little fuller next time.' : c.fit && c.fit.cut === 'undercut' ? 'Hit it a little thinner next time.' : 'A miss: the drawing shows the plan in gold.')
+    : c.landed === 'green' || c.landed === 'yellow' ? (c.own ? 'Your way worked: made, and shape on the next ball.' : 'Made, and shape on the next ball.') + (tw && tw !== 'Good speed' ? ' ' + tw + '.' : '')
+    : c.landed === 'out' ? (c.own ? 'Made your way, but it left a hard next shot. The plan aimed the cue ball into the gold ring.' : 'Made, but no shape: ' + (tw ? tw.toLowerCase() + '.' : 'the cue ball missed the ring.')) : 'Made.';
+  const fb = c.fb, chips = [['pot', 'An easier pot'], ['shape', 'Simpler shape'], ['stroke', 'That stroke is hard for me'], ['see', 'The table looked different to me']];
+  el.innerHTML = '<h3>The coach</h3><div class="lbl" style="color:#ffd27a">' + esc(plan) + '</div>' + (c.rv.why ? '<div class="lbl">Why: ' + esc(c.rv.why) + '</div>' : '') +
+    '<div class="lbl" style="margin-top:6px"><b>' + esc(you) + '.</b> ' + esc(how) + '</div>' +
+    (fb ? '<div class="lbl" style="margin-top:6px">' + (fb === 'ok' ? 'You said: makes sense.' : 'You said: ' + esc((chips.find(x => x[0] === fb) || [0, fb])[1]).toLowerCase() + '. The coach takes it into account.') + '</div>'
+      : '<div class="row" style="margin-top:8px"><button class="btn" data-cf="ok">Makes sense</button><button class="btn" data-cf="other">I\'d play it another way</button></div><div class="row" id="cfWhy" hidden>' + chips.map(x => '<button class="btn" data-cf="' + x[0] + '">' + x[1] + '</button>').join('') + '</div>');
+  el.hidden = false;
+  for (const b of el.querySelectorAll('[data-cf]')) b.onclick = () => {
+    const k = b.dataset.cf; if (k === 'other') { $('#cfWhy').hidden = false; return; }
+    c.fb = k; if (k !== 'ok' && k !== 'see') coachPrefAdd(k, 'review ' + s.n); dbg('coach_feedback', { n: s.n, k, An: c.An, plan: c.plan && c.plan.A, made: c.madeA, pocket: c.pocketA, own: !!c.own });
+    try { dbgPersist(); save(); } catch (e) { } coachReview(s);
+  };
+}
