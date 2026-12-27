@@ -154,7 +154,7 @@ details.card > .card { margin-top: 10px; padding: 10px 0 0; background: none; bo
     <button class="btn primary" id="updBtn" hidden></button>
     <div class="sect">At the table</div>
     <div class="go glass gox"><button class="gobtn" id="goBtn"><b>Play a rack</b><small>Made balls, scratches, the first ball hit and runs, called by themselves; a new rack is found by itself.</small><i>›</i></button><div class="seg" id="segGame"></div></div>
-    <div class="go glass gox"><button class="gobtn" id="coachBtn"><b>Coach me</b><small>Set out a few balls, the 9 always on, and run them in order. Before each shot: the pocket, the stroke in your own tips and speed, why, and where the cue ball should go. After it: where it stopped, in diamonds.</small><i>›</i></button><div class="lbl">Your level (Fargo, about); the coaching plays one level up</div><div class="seg" id="segFargo"></div></div>
+    <div class="go glass gox"><button class="gobtn" id="coachBtn"><b>Coach me</b><small>Set out a few balls, the 9 always on, and run them in order. Before each shot: the pocket, the stroke in your own tips and speed, why, and where the cue ball should go. After it: a few words on the pot, the speed and the shape. The coach learns your touch as you play.</small><i>›</i></button><div class="lbl">Your level (Fargo, about); the coaching plays one level up</div><div class="seg" id="segFargo"></div><div class="lbl" style="margin-top:10px">Show</div><div class="seg" id="segView"></div></div>
     <button class="go glass" id="pracBtn"><b>Practice</b><small>Set balls where you like and shoot. Moving or picking up balls is fine; tries of the same shot are put together.</small><i>›</i></button>
     <button class="go glass" id="drillsBtn"><b>Drills</b><small>Pick a drill or the BU Exam here; the balls go on X marks on the cloth and every shot is scored by itself.</small><i>›</i></button>
     <div class="sect">Set up</div>
@@ -169,13 +169,21 @@ details.card > .card { margin-top: 10px; padding: 10px 0 0; background: none; bo
       <div class="lbl" style="margin:10px 0 8px">Table size</div><div class="seg" id="segFt"></div>
       <div class="lbl" style="margin:12px 0 8px">Ball finder runs on</div><div class="seg" id="segEng"></div><div class="lbl" id="engHint" style="margin-top:8px"></div>
     </details>
+    <div class="card glass"><h2>New in V4.1: the coaching rebuilt</h2><ul>
+      <li>The coach learns your touch. After each coached shot it sees how far the cue ball really went against the plan. If your "soft" keeps sending it too far, the words move: very soft, then barely touch it. If it keeps coming up short, they move the other way.</li>
+      <li>After the shot, a few plain words: made or missed (hit it thinner or fuller), then way too hard, a little too hard, good speed, a little soft or way too soft, and whether you got shape. No diamonds or percentages.</li>
+      <li>Before the shot, only the shot, the stroke and one line of why.</li>
+      <li>The ring on the table is now where the stroke shown sends the cue ball. Before, it was the middle of the zone, which on Dec 27 was 1 to 5 diamonds from where the stroke went, and "short" was measured to it.</li>
+      <li>Top view: under Coach me, pick Show: Top view for a clean drawing of the table from above, in your rail and felt colours with the balls in their colours, and the plan on it. The camera keeps watching behind it.</li>
+      <li>Plans come about 40% sooner.</li>
+    </ul></div>
+    <details class="card glass"><summary><h2 style="display:inline">Earlier versions</h2></summary>
     <div class="card glass"><h2>New in V4.0</h2><ul>
       <li>A new home screen: you pick what you are doing here, including the drill, the BU Exam or a stroke test, and it starts by itself once the table is found. The Menu during play is only for saving the debug file, finding the table again and going home.</li>
       <li>Coach me (was Coaching test): the stroke is always spelled out in your own tips; the cue ball drawing is bigger, with a ring for each tip, and the dot is the size of a real tip's chalk mark. Three tips is as far out as a tip can go without a miscue (half way to the edge of the ball).</li>
       <li>The coaching allows for how well the camera reads the balls on your table: about a quarter inch once a Table check with balls has been done, about half an inch without one (the box then says "table not checked"). A quarter inch on the balls moves where the cue ball ends up by about a quarter diamond on most shots, up to a diamond on hard or big-follow ones, so the plan now picks routes that still work with that much doubt.</li>
       <li>Your stroke: the power, spin and draw tests have their own place on the home screen, with what each found and how many coached shots the app has learned your real speed and spin from.</li>
     </ul></div>
-    <details class="card glass"><summary><h2 style="display:inline">Earlier versions</h2></summary>
     <div class="card glass"><h2>New in V3.26</h2><ul>
       <li>Every ball is now followed between the app's looks. The app looks properly at the table about 3 times a second, and a ball hit hard covers 3 to 6 feet in that time. It now also follows each ball in the 20 to 30 small camera frames a second it already takes: the cue ball from the moment you strike it, and any ball from the moment something hits it. Tried on 56 of your shots, it stays within about half an inch of the app's own looks.</li>
       <li>What you'll see: the rings stay on moving balls instead of jumping, and the trails after a shot follow the real path, including where a ball went into a pocket. Behind the scenes, the first ball hit and the stroke reading after a coached shot use the same detail.</li>
