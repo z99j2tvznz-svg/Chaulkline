@@ -2357,3 +2357,27 @@ scoreboard. (A 10:48 session came as part 2 of 2; part 1 still to come.)
     last 40). coachGains: median, pulled toward 1 by n/(n+4), from 3 reads; clamped 0.6-1.6. Logged as coach_cal.
 - Not verified: the drawn paths against real ones on the phone at the new look rate. The next coaching session's
   coach_fit and coach_cal lines settle it: the plan's direction off the object ball and the stop against what happened.
+
+## V4.0.0 (Dec 27): home screen picks everything; tip drawing; position doubt from the table check
+
+Owner, Dec 27 18:44: the tip drawing never looked bigger than about a tip; does the vision affect the coaching; rebuild the
+menus around what he wants (pick in the menu first, no touching the phone in play).
+- Home screen (page.html): sections At the table (Play a rack with 9/8-ball, Coach me with the Fargo level, Practice,
+  Drills), Set up (Your stroke, Table check), Away from the table (Aim trainer); settings and older news folded away.
+  The ids the tests use are kept (#goBtn, #coachBtn, #pracBtn, #tchkBtn).
+- Drills and Your stroke open a sheet on the home screen (#hsheet; drillMenuHtml(true), buMenuHtml(true),
+  strokeMenuHtml). The pick is kept in A.pending and started by runPending() at the end of acceptTable, once the table is
+  found: drills and the BU Exam on practice rules, the stroke tests in Coach me (where they always ran).
+- Menu during play: only Stop (the drill, BU exam or stroke test running), Table check next/done, Find the table again,
+  Save debug, Home, Close. Nothing to start from it.
+- Your stroke sheet shows what each test found (strokeStatus: power mph, tip as % of the radius, cushion grip) and the
+  learned speed and tip gains; #strokeSub on the home screen says how many of the 3 are done.
+- Tip drawing: the ball 36 px (was 24), rings at 1, 2, 3 of the player's tips, the third dashed (0.5 R, the miscue limit),
+  dot 0.15 R (a tip's chalk mark), a line under the ball saying so. Why it never looked big: by the usual definition
+  (Dr. Dave FAQ) a tip is a tip-width, and the most a tip goes out is half way to the edge, about 1.4 tip-widths; the
+  owner's spin test made his tip 0.14-0.17 R, so 3 of his tips is the limit. The box is as wide as its longest line.
+- Position doubt: coachOpts sends posSd = the table check's rms (bzGet().rms, 0.28 in on Nov 17) or 0.55 in without one
+  (0.57 measured on the same balls with the default outline); coach.js POS_SD uses it (was 0.3 fixed). The box says
+  "table not checked: run Table check" without one. Offline check (7 planned pots, 0.28 in on every ball): the landing
+  moves a median 1.4-6 in (about a quarter diamond), the 90th percentile 3.5-13 in (up to a diamond on hard or big-follow
+  strokes).

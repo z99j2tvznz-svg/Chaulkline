@@ -158,7 +158,9 @@ function coachFactory(sim) {
     // right, and follow then scratches). The player aims at the real balls, so in each repeated run of a pot or a bank the
     // balls are moved by that much and the aim taken to the moved ghost ball: the make hardly changes, the cut and so the cue
     // ball's way do, and a plan that only works with the positions exact loses its percentage
-    const POS_SD = 0.3;
+    // (V4.0: from the player's own table check with balls, its rms, when there is one: 0.28 in on Nov 17 22:43; without
+    // one about twice that, 0.57 in on the same balls with the default outline, so the app sends 0.55)
+    const POS_SD = o0.posSd > 0.1 && o0.posSd < 1 ? o0.posSd : 0.3;
     const pathOf = (r, id, fromHit) => { const ht = fromHit && r.hitAt ? r.hitAt.t : -1, q = r.paths[id] || []; return q.filter(z => fromHit === false ? (!r.hitAt || z[0] <= r.hitAt.t) : z[0] >= ht).map(z => [z[1], z[2]]); };
     const mirror = (p, c) => c === 0 ? [2 * R - p[0], p[1]] : c === 1 ? [2 * (L - R) - p[0], p[1]] : c === 2 ? [p[0], 2 * R - p[1]] : [p[0], 2 * (W - R) - p[1]];
     // the other player's best chance after a safety: from where the cue ball stopped, on the lowest ball left, straight in

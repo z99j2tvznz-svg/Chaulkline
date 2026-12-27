@@ -68,8 +68,9 @@ async function run(rot, viewport, sway, strokeTest) {
       assert.ok(pre.every(n => n > 5000), 'pre-move pictures saved: ' + JSON.stringify(pre));
       // V3.8.9: no Check my stroke in the menu (the stroke is read on every shot, above)
       await page.click('#menuBtn'); assert.strictEqual(await page.locator('[data-act=stroke]').count(), 0); await page.click('[data-act=close]');
-      // V3.6: Menu -> Drills -> Cut ladder: its setup on the table, its line at the bottom
-      await page.click('#menuBtn'); await page.click('[data-act=drills]'); await page.click('[data-drill=cut][data-round="0"]');
+      // V3.6: Cut ladder: its setup on the table, its line at the bottom (V4.0: picked on the home screen and started once
+      // the table is found, runPending; here started the same way it is then)
+      await page.evaluate(() => { window.__v3.A.pending = { kind: 'drill', id: 'cut', round: 0 }; runPending(); });
       assert.match(await page.textContent('#drillTag'), /Set the balls on their X.*Cut ladder \(easy\) · 10° cut, 1 diamond out · shot 1 of 3 · step 1 of 5/s);
       // V3.7.2: both balls on their rings and the table still: counted down to "Ready: shoot" by itself
       await page.evaluate(() => { window.drillTaken = () => true; });
@@ -86,7 +87,7 @@ async function run(rot, viewport, sway, strokeTest) {
         const t = A.sess.drillTries.find(x => x.n === 950); return { made: t && t.made, tag: document.querySelector('#drillTag').textContent }; });
       assert.strictEqual(early.made, true); assert.match(early.tag, /shot 2 of 3 · step 2 of 5/);
       const dr = await page.evaluate(() => { const A = window.__v3.A; return [A.drill.st.O, A.drill.st.C].every(p => p[0] > 0 && p[1] > 0 && p[0] < A.P.L && p[1] < A.P.W); }); assert.ok(dr);
-      await page.click('#menuBtn'); await page.click('[data-act=drills]'); await page.click('[data-act=drill_stop]'); assert.ok(await page.isHidden('#drillTag'));
+      await page.click('#menuBtn'); await page.click('[data-act=drill_stop]'); assert.ok(await page.isHidden('#drillTag'));
       // V3.23: BU Exam I runs on practice rules; F1 is scored as soon as the ball is in (the cue ball still rolling); a late
       // call's guessed pocket is not "wrong pocket" (Nov 16 20:10); F2's marks are free across the rail
       const bu = await page.evaluate(() => { const A = window.__v3.A, S = A.tk.S, keep = [S.shot, S.phase], mode0 = A.mode;
@@ -124,6 +125,10 @@ test('V3 coaching test: the plan for the balls at rest, drawn without errors', {
     const page = await (await browser.newContext({ viewport: { width: 956, height: 440 }, permissions: ['camera'] })).newPage(), errors = [];
     page.on('pageerror', e => errors.push(String(e)));
     await page.goto(srv.url + '/index.html'); await page.waitForFunction(() => window.crossOriginIsolated === true && window.__v3, null, { timeout: 30000 });
+    // V4.0: the home screen's Drills and Your stroke sheets: the drills, the BU Exam and the three stroke tests, each with what
+    // it found so far; picked there, they start once the table is found (runPending)
+    await page.click('#drillsBtn'); assert.ok(await page.isVisible('#hsheet [data-drill=cut]')); await page.click('#hsheet [data-act=bu_menu]'); assert.ok(await page.isVisible('#hsheet [data-bu=all]')); await page.click('#hsheet [data-act=close]');
+    await page.click('#strokeBtn'); assert.strictEqual(await page.locator('#hsheet [data-st]').count(), 3); assert.match(await page.textContent('#hsheet'), /Not done yet/); await page.click('#hsheet [data-act=close]'); assert.ok(await page.isHidden('#hsheet'));
     await page.click('#coachBtn');
     await page.waitForFunction(() => window.__v3.A.phase === 'verify', null, { timeout: 60000 }); await page.click('[data-act=accept]');
     await page.waitForFunction(() => window.__v3.DBG.ev.some(e => e.k === 'coach_plan'), null, { timeout: 250000 });

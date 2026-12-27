@@ -2,7 +2,7 @@
 // Watch: find the table, then every look runs the ball finder on the table strip, maps the balls to table inches and
 // hands them to the tracker (src/track.js), which keeps each ball's name and calls the shots. The screen shows what the
 // tracker knows; a tap on a ball renames it. Everything is written to the debug log for Save debug.
-const VERSION = 'V3.29.0';
+const VERSION = 'V4.0.0';
 const $ = s => document.querySelector(s);
 const KEY = 'chalkline.v3', BASE = new URL('./', location.href).href;
 const BALLCOL = ['#f4f1e8', '#e8c11d', '#2a52c9', '#d03a2f', '#6a3fa0', '#e8782a', '#1f8a4c', '#8c2433', '#16181b', '#e8c11d', '#2a52c9', '#d03a2f', '#6a3fa0', '#e8782a', '#1f8a4c', '#8c2433'];
@@ -168,6 +168,8 @@ function renderHome() {
   const se = $('#segEng'); if (se) { se.innerHTML = ''; for (const [v, l] of [['cpu', 'Processor'], ['gpu', 'Graphics chip']]) { const b = document.createElement('button'); b.textContent = l; b.className = v === A.engine ? 'on' : ''; b.onclick = () => { A.engine = v; save(); renderHome(); }; se.appendChild(b); } }
   const eh = $('#engHint'); if (eh) eh.textContent = A.engine === 'gpu' ? 'About 4 times faster. If Safari closes the page here, the app goes back to the processor by itself.' : 'Steady. ' + (window.crossOriginIsolated ? 'Uses several cores.' : 'One core: reload the page once if this stays.');
   if (CRASH) { $('#crashCard').hidden = false; $('#crashText').textContent = 'V' + String(CRASH.version || '').replace(/^V/, '') + ' stopped after ' + (CRASH.secs || 0) + ' s and ' + (CRASH.looks || 0) + ' looks, on the ' + (CRASH.engine === 'webgpu' ? 'graphics chip' : CRASH.engine === 'wasm' ? 'processor (' + (CRASH.threads || 1) + ' core' + ((CRASH.threads || 1) > 1 ? 's' : '') + ')' : 'way in') + ', while ' + ({ look: 'looking at the table', done: 'between looks', start: 'starting', camera: 'starting the camera', finder: 'starting the ball finder', table: 'finding the table' }[CRASH.step] || CRASH.step) + '.' + (CRASH.engine === 'webgpu' ? ' The processor is selected now.' : ''); }
+  const ss = $('#strokeSub'); if (ss) { const s = strokeStatus(), done = ['power', 'spin', 'draw'].filter(k => /^Done/.test(s[k])).length;
+    ss.textContent = (done ? done + ' of 3 tests done' : 'Three short tests: how hard your soft, medium and hard are, what a tip of side does on your table, your draw and follow') + (/^Learned/.test(s.learned) ? '. ' + s.learned : '.'); }
   const L = A.lastSess, card = $('#lastCard');
   card.hidden = !(L && L.shots && L.shots.length);
   if (typeof renderHistory === 'function') renderHistory(); // (review.js loads after this file; it draws the card itself then)
@@ -222,6 +224,46 @@ $('#goBtn').onclick = () => start('play');
 $('#pracBtn').onclick = () => start('practice');
 $('#coachBtn').onclick = () => start('coach');
 $('#tchkBtn').onclick = () => start('tablecheck');
+// V4.0 (owner, Dec 27: rebuild the menus to reflect what the owner wants; Nov 3: the player says what they are doing in the
+// menu first, then never has to touch the phone): a drill, the BU Exam or a stroke test is picked on the home screen; the
+// session starts and the pick begins by itself once the table is found (A.pending, see acceptTable). Before, each was
+// started from the Menu during the session.
+function hsheet(html) { $('#hsheetIn').innerHTML = html; $('#hsheet').hidden = false; }
+function hsheetClose() { $('#hsheet').hidden = true; }
+$('#hsheet').addEventListener('click', e => {
+  if (e.target.id === 'hsheet') { hsheetClose(); return; }
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.act === 'close') { hsheetClose(); return; }
+  if (b.dataset.act === 'bu_menu') { hsheet(buMenuHtml(true)); return; }
+  if (b.dataset.drill) { hsheetClose(); A.pending = { kind: 'drill', id: b.dataset.drill, round: +(b.dataset.round || 0) }; start('practice'); return; }
+  if (b.dataset.bu) { hsheetClose(); A.pending = { kind: 'bu', which: b.dataset.bu }; start('practice'); return; }
+  if (b.dataset.st) { hsheetClose(); A.pending = { kind: 'stest', test: b.dataset.st }; start('coach'); return; }
+});
+$('#drillsBtn').onclick = () => hsheet(drillMenuHtml(true));
+$('#strokeBtn').onclick = () => hsheet(strokeMenuHtml());
+// what the stroke tests found and how many coached shots the plan has learned the player's real stroke from
+function strokeStatus() {
+  const ps = ptScale(), st = stStore(), cg = coachGains(), r1 = v => (Math.round(v * 10) / 10).toFixed(1);
+  return {
+    power: ps ? 'Done: soft ' + r1(ps.soft) + ', medium ' + r1(ps.medium) + ', hard ' + r1(ps.hard) + ' mph' : 'Not done yet: the coaching uses a typical player\'s speeds',
+    spin: st.spin && st.spin.tip ? 'Done: one of your tips is about ' + Math.round(st.spin.tip * 100) + '% of the ball\'s radius; your cushions grip ' + (st.spin.railMu || 0.25).toFixed(2) : 'Not done yet: the coaching takes one tip as 17% of the radius',
+    draw: st.draw ? 'Done (kept for the review)' : 'Not done yet',
+    learned: cg.nV ? 'Learned from ' + cg.nV + ' coached shot' + (cg.nV > 1 ? 's' : '') + ': you hit about ' + Math.round(cg.speedGain * 100) + '% of the planned speed' + (cg.nB ? ', and ' + Math.round(cg.tipGain * 100) + '% of the planned follow or draw' : '') + (cg.nV < 3 ? ' (used from 3 shots on)' : '') : 'Nothing learned from coached shots yet: each shot the app reads back clearly teaches it your real speed and spin'
+  };
+}
+function strokeMenuHtml() {
+  const s = strokeStatus(), row = (k, about) => '<button class="btn" data-st="' + k + '"><b>' + TESTS[k].name + '</b><small>' + about + '</small><small style="color:var(--accent)">' + s[k] + '</small></button>';
+  return '<div><b>Your stroke</b><p>The coaching plans with your own stroke. Each test takes a few minutes at the table; the app tells you each shot at the bottom of the screen and moves on by itself.</p></div><div class="dlist">' +
+    row('power', 'Roll the cue ball alone up the table at your soft, medium and hard, three of each.') +
+    row('spin', 'From the foot spot into the middle of the short cushion with 1, 2 and 3 tips of left: what a tip of side does on your table.') +
+    row('draw', 'A ball about two diamonds straight ahead: your soft, medium and hard draw, then follow.') +
+    '</div><p class="lbl">' + s.learned + '</p><div class="row"><button class="btn" data-act="close">Close</button></div>';
+}
+// the pick made on the home screen, started once the table is found
+function runPending() {
+  const p = A.pending; A.pending = null; if (!p) return; dbg('pending', p);
+  if (p.kind === 'drill') drillStart(p.id, p.round); else if (p.kind === 'bu') buStart(p.which); else if (p.kind === 'stest' && A.mode === 'coach') { stStart(p.test); toast(TESTS[p.test].name + ': ' + TESTS[p.test].say(TESTS[p.test].steps[0]), 6000); }
+}
 $('#dbgHome').onclick = () => saveDebug($('#dbgHome'));
 function homeMsg(t, bad) { const m = $('#homeMsg'); m.textContent = t || ''; m.classList.toggle('bad', !!bad); }
 
@@ -456,6 +498,7 @@ async function acceptTable() {
   // if it moved since)
   steadyRef(); A.frozen = false; clothRef(); A.tk.setBags(pocketBags(A.cam, A.P, A.ballZ)); A.phase = 'run'; setStatus(A.mode === 'tablecheck' ? 'Table check' : 'Watching'); runLoop(); watchStart();
   if (A.mode === 'tablecheck') tcAccepted();
+  runPending();
 }
 // the cloth's colour, once the table is accepted: a hidden ball's spot that shows only this colour is bare (see bareCloth)
 function clothRef() {
@@ -972,8 +1015,9 @@ function viewXY(dx, dy) {
   const P = A.P, dia = P.L / 8, nearY = A.cam.proj(P.L / 2, 0, 0)[1] > A.cam.proj(P.L / 2, P.W, 0)[1] ? 0 : P.W, leftX = A.cam.proj(0, P.W / 2, 0)[0] < A.cam.proj(P.L, P.W / 2, 0)[0] ? 0 : P.L;
   return [leftX === 0 ? dx * dia : P.L - dx * dia, nearY === 0 ? dy * dia : P.W - dy * dia];
 }
-function drillMenu() {
-  showCard('<div><b>Drills</b><p>Each ball goes on its X: touch the X on the cloth with a wet finger, set the ball on the mark, wait for Ready, and shoot. Three shots at each step, then the next. Practice rules apply: move and pick up balls as you like.</p></div><div class="dlist">' +
+function drillMenu() { showCard(drillMenuHtml(false)); }
+function drillMenuHtml(home) {
+  return ('<div><b>Drills</b><p>Each ball goes on its X: touch the X on the cloth with a wet finger, set the ball on the mark, wait for Ready, and shoot. Three shots at each step, then the next. Practice rules apply: move and pick up balls as you like.</p></div><div class="dlist">' +
     '<button class="btn" data-act="bu_menu"><b>BU Exam I: Fundamentals</b><small>Billiard University\'s eight fundamentals drills, laid out and scored by its rules (100 points). You can correct any shot the camera got wrong.</small></button>' +
     DRILL.LIST.map(d => d.rounds ? '<div class="btn" style="cursor:default"><b>' + d.name + '</b><small>' + d.about + '</small><div class="row" style="margin-top:6px;flex-wrap:wrap;gap:6px">' + d.rounds.map((r, i) => '<button class="btn" data-drill="' + d.id + '" data-round="' + i + '" style="flex:1 1 30%;min-width:84px;padding:6px 4px;font-size:12px">' + DRILL.outWord(r) + '<br><small>' + d.roundWords[i] + '</small></button>').join('') + '</div></div>'
       : '<button class="btn" data-drill="' + d.id + '"><b>' + d.name + '</b><small>' + d.about + '</small></button>').join('') + '</div><div class="row">' + (A.drill ? '<button class="btn" data-act="drill_stop">Stop the drill</button>' : '') + '<button class="btn" data-act="close">Close</button></div>');
@@ -1311,10 +1355,11 @@ function drawTC(c, S2) {
 // drill from there. At the end, the score sheet and the Exam II level, kept on the phone.
 const BU_KEY = KEY + '.bu';
 function buHist() { try { return JSON.parse(localStorage.getItem(BU_KEY) || '[]') || []; } catch (e) { return []; } }
-function buMenu() {
+function buMenu() { showCard(buMenuHtml(false)); }
+function buMenuHtml(home) {
   const h = buHist(), best = {}; for (const e of h) for (const id in (e.scores || {})) best[id] = Math.max(best[id] || 0, e.scores[id]);
   const last = h.filter(e => e.total != null).slice(-1)[0];
-  showCard('<div><b>BU Exam I: Fundamentals</b><p>Eight drills, 100 points, scored by Billiard University\'s rules. Each ball goes on its X (with the cue ball in hand, put it anywhere). After each shot the result shows at the bottom: tap "Change last" if the camera got it wrong.' + (last ? ' Last full exam: ' + last.total + ' of 100.' : '') + '</p></div><div class="dlist">' +
+  return ('<div><b>BU Exam I: Fundamentals</b><p>Eight drills, 100 points, scored by Billiard University\'s rules. Each ball goes on its X (with the cue ball in hand, put it anywhere). After each shot the result shows at the bottom: tap "Change last" if the camera got it wrong.' + (last ? ' Last full exam: ' + last.total + ' of 100.' : '') + '</p></div><div class="dlist">' +
     '<button class="btn" data-bu="all"><b>The whole exam, F1 to F8</b><small>About 100 shots; the score sheet and your Exam II level at the end.</small></button>' +
     BU.DRILLS.map(d => '<button class="btn" data-bu="' + d.id + '"><b>' + d.id + ' ' + d.name + (best[d.id] != null ? ' · best ' + best[d.id] : '') + '</b><small>' + d.about + '</small></button>').join('') +
     '</div><div class="row"><button class="btn" data-act="close">Close</button></div>');
@@ -1930,24 +1975,35 @@ function coachWhy(pa, st, n) {
   return line + rails + ', ' + q(pa.why.travel) + (nx != null && !pa.noShape ? (pa.why.crosses ? ', across the ' + nx + "'s line" : ', into the line for the ' + nx) : '');
 }
 function coachStroke(c, F, st, n, pa) {
-  const R = 24, x = F.x + 20 + R, y = F.y + F.h - 30 - R - 40, w = 2 * R + 24 + 290, h = 2 * R + 80;
+  // (V4.0, owner Dec 27: the tip drawing never looked bigger than about one tip: it was a small ball, 24 px. By the usual
+  // definition one tip is a tip's width, and the most a tip can go out without a miscue, half way to the edge, is about a
+  // tip and a half (Dr. Dave, FAQ "tips of english"); the planner's tips are the player's own, three of them to that
+  // limit. Now a bigger ball, a ring for each of the player's tips, the outer one dashed as the limit and said so under
+  // the ball, and the dot the size of a tip's chalk mark)
+  const R = 36, x = F.x + 20 + R, y = F.y + F.h - 30 - R - 40;
+  const shot = pa && pa.shot || 'pot', what = { pot: 'Pot the ' + n, bank: 'Bank the ' + n, kick: 'Kick at the ' + n + ' (1 rail)', kick2: 'Kick at the ' + n + ' (2 rails)', safety: 'Safety on the ' + n }[shot] || 'The ' + n;
+  const pw = powerWord(st), pow = pw + (ptScale() ? ' (yours)' : '');
+  const why = coachWhy(pa, st, n);
+  const mk = pa && pa.make != null ? pa.make : null, how = shot === 'safety' ? 'Leave them nothing easy' : mk == null ? '' : (mk >= 0.85 ? 'An easy pot' : mk >= 0.6 ? 'A fair pot' : 'A hard pot') + (pa.noShape ? '' : (pa.next || 0) >= 0.6 ? '' : ' · the zone is hard to reach from here');
+  const note = (st.cheat ? ' · cheat the pocket: hit it a little ' + st.cheat : pa && pa.tight && pa.tight.length ? ' · tight past the ' + pa.tight.join(' and the ') : '') + (bzGet() ? '' : ' · table not checked: run Table check');
+  // (the box as wide as its longest line: the reason line ran past it, Dec 27 check)
+  c.font = '600 13px system-ui, -apple-system, sans-serif'; const tw = Math.max(c.measureText(what + (st.jacked ? ' · cue raised, a ball behind' : '')).width, c.measureText(coachTipWords(st) + ' · ' + pow).width, why ? c.measureText(why).width * 0.86 : 0, c.measureText(how + note).width * 0.86);
+  const w = Math.min(F.w - 40, 2 * R + 34 + Math.max(300, tw)), h = 2 * R + 72;
   c.fillStyle = 'rgba(11,16,20,.66)'; c.beginPath(); c.roundRect ? c.roundRect(x - R - 12, y - R - 12, w, h, 12) : c.rect(x - R - 12, y - R - 12, w, h); c.fill();
   c.fillStyle = 'rgba(244,241,232,.95)'; c.beginPath(); c.arc(x, y, R, 0, Math.PI * 2); c.fill();
   // (a faint ring each tip out from the middle, three tips being half the ball's radius, so "2 tips" can be read off the ball)
   c.strokeStyle = 'rgba(11,16,20,.25)'; c.lineWidth = 1; c.beginPath(); c.moveTo(x - R, y); c.lineTo(x + R, y); c.moveTo(x, y - R); c.lineTo(x, y + R); c.stroke();
-  for (let k = 1; k <= 3; k++) { c.beginPath(); c.arc(x, y, k * R / 6, 0, Math.PI * 2); c.strokeStyle = 'rgba(11,16,20,.12)'; c.stroke(); }
+  for (let k = 1; k <= 3; k++) { c.beginPath(); c.arc(x, y, k * R / 6, 0, Math.PI * 2); c.setLineDash(k === 3 ? [3, 3] : []); c.strokeStyle = k === 3 ? 'rgba(208,58,47,.45)' : 'rgba(11,16,20,.2)'; c.stroke(); c.setLineDash([]);
+  }
   const tv = st.tipsV != null ? st.tipsV : Math.round((st.tip || 0) / 0.17), tk = st.tips || 0;
-  const tx = x + tk * R / 6, ty = y - tv * R / 6; c.fillStyle = '#d03a2f'; c.beginPath(); c.arc(tx, ty, 4.5, 0, Math.PI * 2); c.fill(); c.strokeStyle = 'rgba(11,16,20,.6)'; c.lineWidth = 1; c.stroke();
-  const shot = pa && pa.shot || 'pot', what = { pot: 'Pot the ' + n, bank: 'Bank the ' + n, kick: 'Kick at the ' + n + ' (1 rail)', kick2: 'Kick at the ' + n + ' (2 rails)', safety: 'Safety on the ' + n }[shot] || 'The ' + n;
-  const pw = powerWord(st), pow = pw + (ptScale() ? ' (yours)' : '');
+  const tx = x + tk * R / 6, ty = y - tv * R / 6; c.fillStyle = 'rgba(40,90,200,.85)'; c.beginPath(); c.arc(tx, ty, Math.max(4, R * 0.15), 0, Math.PI * 2); c.fill(); c.strokeStyle = 'rgba(11,16,20,.6)'; c.lineWidth = 1; c.stroke();
   const X = x + R + 10; c.textAlign = 'left'; c.textBaseline = 'middle';
+  c.font = '500 11px system-ui, -apple-system, sans-serif'; c.fillStyle = 'rgba(244,241,232,.85)'; if (why) c.fillText(why, X, y + 15);
   c.font = '600 13px system-ui, -apple-system, sans-serif'; c.fillStyle = 'rgba(244,241,232,.97)'; c.fillText(what + (st.jacked ? ' · cue raised, a ball behind' : ''), X, y - 18);
   c.font = '600 12px system-ui, -apple-system, sans-serif'; c.fillStyle = '#ffd27a'; c.fillText(coachTipWords(st) + ' · ' + pow, X, y - 1);
-  const why = coachWhy(pa, st, n); c.font = '500 11px system-ui, -apple-system, sans-serif'; c.fillStyle = 'rgba(244,241,232,.85)'; if (why) c.fillText(why, X, y + 15);
-  const mk = pa && pa.make != null ? pa.make : null, how = shot === 'safety' ? 'Leave them nothing easy' : mk == null ? '' : (mk >= 0.85 ? 'An easy pot' : mk >= 0.6 ? 'A fair pot' : 'A hard pot') + (pa.noShape ? '' : (pa.next || 0) >= 0.6 ? '' : ' · the zone is hard to reach from here');
-  const note = st.cheat ? ' · cheat the pocket: hit it a little ' + st.cheat : pa && pa.tight && pa.tight.length ? ' · tight past the ' + pa.tight.join(' and the ') : '';
   c.fillStyle = 'rgba(244,241,232,.65)'; c.fillText(how + note, X, y + 31);
   const lv = st.speed ? st.power : [1, 3, 5][PT_LEVELS.indexOf(pw)] || 3; for (let i = 0; i < 6; i++) { c.fillStyle = i < lv ? 'rgba(89,214,232,.95)' : 'rgba(244,241,232,.18)'; c.fillRect(x - R + i * 8.4, y + R + 8, 6.6, 6); }
+  c.font = '500 10px system-ui, -apple-system, sans-serif'; c.fillStyle = 'rgba(244,241,232,.7)'; c.fillText('speed · rings: 1, 2, 3 of your tips; dashed = as far as a tip goes', x - R + 56, y + R + 11);
   // the zone's colours and the lines, for reading them
   const ly = y + R + 30; let lx = x - R; c.font = '500 10px system-ui, -apple-system, sans-serif';
   for (const [col, t] of [['rgba(244,241,232,.95)', 'ideal line'], ['rgba(46,204,113,.95)', 'right side'], ['rgba(241,196,15,.95)', 'workable'], ['rgba(140,200,255,.95)', 'stun / roll lines'], ['rgba(244,241,232,.6)', 'where it ends up']]) { c.fillStyle = col; c.fillRect(lx, ly - 4, 9, 9); c.fillStyle = 'rgba(244,241,232,.8)'; c.fillText(t, lx + 12, ly + 1); lx += 12 + c.measureText(t).width + 10; }
@@ -1999,6 +2055,9 @@ function coachOpts() {
   // bounds the plan's draw and follow, it is kept for the review; the plan is made for the player's Fargo plus 100)
   o.level = Math.min(800, fargo() + 100);
   const cg = coachGains(); o.speedGain = cg.speedGain; o.tipGain = cg.tipGain;
+  // (V4.0: how well the ball positions read on this table, from the table check with balls: the plan's leaves are judged
+  // with that much doubt; without a check, about twice the checked figure)
+  const bz = bzGet(); o.posSd = bz && bz.rms > 0.1 && bz.rms < 1 ? bz.rms : 0.55;
   return o;
 }
 const FG_KEY = KEY + '.fargo';
@@ -2263,7 +2322,7 @@ $('#card').addEventListener('click', e => {
   // full-rate close-up clips it added were for checking the measure, done on Nov 2, and its message after each shot asked
   // the player to look at the phone. A.strokeCheck stays false.)
 });
-$('#menuBtn').onclick = () => showCard('<div><b>Menu</b><p>' + (A.tk ? A.tk.S.shots.length + ' shots so far.' : '') + '</p></div><div class="row">' + (A.mode === 'coach' ? (A.stest ? '<button class="btn" data-act="st_stop">Stop the ' + TESTS[A.stest.kind].name.toLowerCase() + '</button>' : ['power', 'spin', 'draw'].map(k => '<button class="btn" data-act="st_' + k + '">' + TESTS[k].name + '</button>').join('')) : '') + (A.bu ? '<button class="btn" data-act="bu_stop">Stop the BU exam</button>' : '') + (A.mode === 'tablecheck' ? '<button class="btn" data-act="tc_next">Table check: next spot</button><button class="btn" data-act="tc_done">Table check: spots so far</button>' : '') + '<button class="btn" data-act="drills">' + (A.drill ? 'Drill: ' + DRILL.byId(A.drill.id).name : 'Drills') + '</button><button class="btn" data-act="refind">Find the table again</button><button class="btn" data-act="dbg">Save debug</button><button class="btn" data-act="home">Home</button><button class="btn" data-act="close">Close</button></div>');
+$('#menuBtn').onclick = () => showCard('<div><b>Menu</b><p>' + (A.tk ? A.tk.S.shots.length + ' shots so far.' : '') + '</p></div><div class="row">' + (A.stest ? '<button class="btn" data-act="st_stop">Stop the ' + TESTS[A.stest.kind].name.toLowerCase() + '</button>' : '') + (A.bu ? '<button class="btn" data-act="bu_stop">Stop the BU exam</button>' : '') + (A.mode === 'tablecheck' ? '<button class="btn" data-act="tc_next">Table check: next spot</button><button class="btn" data-act="tc_done">Table check: spots so far</button>' : '') + (A.drill ? '<button class="btn" data-act="drill_stop">Stop the drill: ' + DRILL.byId(A.drill.id).name + '</button>' : '') + '<button class="btn" data-act="refind">Find the table again</button><button class="btn" data-act="dbg">Save debug</button><button class="btn" data-act="home">Home</button><button class="btn" data-act="close">Close</button></div>');
 // (pressed again after the rack was done by itself, or twice: no shot since, so it is not another rack)
 $('#rackBtn').onclick = () => { if (!A.tk) return; const dup = A.tk.S.setup && A.tk.S.shots.length === A.tk.S.rackAt; A.tk.newRack(); flushShots(); PATH.clear(); rackOpen(); dbg('new_rack', dup ? { dup: true } : {}); toast('New rack. Names come once the break spreads the balls.'); };
 let toastT = 0;

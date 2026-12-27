@@ -135,24 +135,47 @@ a.go { color: inherit; text-decoration: none; }
 .chip { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 46px; border-radius: 12px; border: 1px solid var(--glass-line); background: var(--glass2); font: 600 15px var(--f); cursor: pointer; }
 .chip i { width: 14px; height: 14px; border-radius: 50%; display: inline-block; border: 1px solid rgba(0,0,0,.35); }
 .chip.on { box-shadow: 0 0 0 2px var(--accent) inset; }
+.sect { color: var(--muted); font: 600 12px var(--f); letter-spacing: .08em; text-transform: uppercase; margin: 10px 2px -2px; }
+.gox { display: flex; flex-direction: column; align-items: stretch; gap: 8px; cursor: default; }
+.gobtn { all: unset; display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; align-items: center; cursor: pointer; }
+.gobtn b { font-weight: 600; font-size: 19px; } .gobtn small { grid-column: 1; color: var(--muted); font-size: 13px; } .gobtn i { grid-row: 1 / span 2; grid-column: 2; font-style: normal; font-weight: 300; font-size: 28px; color: var(--accent); }
+.go.alt { background: var(--glass2); border-color: var(--glass-line); min-height: 60px; }
+details.card summary { cursor: pointer; list-style: none; } details.card summary::-webkit-details-marker { display: none; } details.card summary::after { content: ' ›'; color: var(--accent); } details.card[open] summary::after { content: ' ⌄'; }
+details.card > .card { margin-top: 10px; padding: 10px 0 0; background: none; border: 0; box-shadow: none; }
+#hsheet { position: fixed; inset: 0; background: rgba(5,8,10,.6); display: flex; align-items: flex-end; justify-content: center; z-index: 30; padding: 12px; }
+#hsheet[hidden] { display: none; }
+#hsheetIn { width: min(640px, 100%); max-height: 86vh; overflow: auto; }
 </style>
 
 <div id="home">
   <div class="wrap">
     <div><h1 class="brand">Chalk<span>line</span><span class="ver" id="verTag"></span></h1>
-      <p class="lead">Set the phone where it sees the whole table, upright or sideways, and tap Watch.</p></div>
+      <p class="lead">Pick what you are doing, set the phone where it sees the whole table (upright or sideways), and play. Once you start, you never have to touch the phone.</p></div>
     <button class="btn primary" id="updBtn" hidden></button>
-    <button class="go glass" id="goBtn"><b>Play a rack</b><small>A rack at a time: made balls, scratches, the first ball hit, runs; the rack is done by itself when only the cue ball is left.</small><i>›</i></button>
+    <div class="sect">At the table</div>
+    <div class="go glass gox"><button class="gobtn" id="goBtn"><b>Play a rack</b><small>Made balls, scratches, the first ball hit and runs, called by themselves; a new rack is found by itself.</small><i>›</i></button><div class="seg" id="segGame"></div></div>
+    <div class="go glass gox"><button class="gobtn" id="coachBtn"><b>Coach me</b><small>Set out a few balls, the 9 always on, and run them in order. Before each shot: the pocket, the stroke in your own tips and speed, why, and where the cue ball should go. After it: where it stopped, in diamonds.</small><i>›</i></button><div class="lbl">Your level (Fargo, about); the coaching plays one level up</div><div class="seg" id="segFargo"></div></div>
     <button class="go glass" id="pracBtn"><b>Practice</b><small>Set balls where you like and shoot. Moving or picking up balls is fine; tries of the same shot are put together.</small><i>›</i></button>
-    <button class="go glass" id="coachBtn"><b>Coaching test</b><small>Small runouts, the 9 always on: set out any balls and shoot the lowest first. A dot and a number at each pocket show the pocket for this ball, the next and the one after; the green is where the cue ball should land for the next one.</small><i>›</i></button>
-    <button class="go glass" id="tchkBtn"><b>Table check</b><small>Set the phone, find the table and say OK: the outline is fine-tuned on the rail diamonds and you see how well it sits, rail by rail. Then move or turn the phone and do it again from other spots; the spots together work out the table. Optional at each spot: four balls against the cushions show how true ball positions read.</small><i>›</i></button>
-    <a class="go glass" id="aimLink" href="aim/"><b>Aim trainer</b><small>Away from the table: see the shot from behind the cue ball, swing the cue and shoot, then see where the ghost ball really was and whether you cut it thin or thick.</small><i>›</i></a>
-    <div class="card glass"><div class="lbl" style="margin-bottom:8px">Game for Play a rack</div><div class="seg" id="segGame"></div></div>
-    <div class="card glass"><div class="lbl" style="margin-bottom:8px">Your level, about (Fargo): the coaching plays one level up</div><div class="seg" id="segFargo"></div></div>
-    <div class="card glass"><div class="lbl" style="margin-bottom:8px">Table size</div><div class="seg" id="segFt"></div></div>
-    <div class="card glass"><div class="lbl" style="margin-bottom:8px">Ball finder runs on</div><div class="seg" id="segEng"></div><div class="lbl" id="engHint" style="margin-top:8px"></div></div>
+    <button class="go glass" id="drillsBtn"><b>Drills</b><small>Pick a drill or the BU Exam here; the balls go on X marks on the cloth and every shot is scored by itself.</small><i>›</i></button>
+    <div class="sect">Set up</div>
+    <button class="go glass alt" id="strokeBtn"><b>Your stroke</b><small id="strokeSub">Three short tests the coaching uses: how hard your soft, medium and hard are, what a tip of side does on your table, and your draw and follow.</small><i>›</i></button>
+    <button class="go glass alt" id="tchkBtn"><b>Table check</b><small>Find the table and see how well the outline sits, rail by rail; from a few spots, with four balls on the cushions, it works out how true the ball positions read.</small><i>›</i></button>
+    <div class="sect">Away from the table</div>
+    <a class="go glass alt" id="aimLink" href="aim/"><b>Aim trainer</b><small>See the shot from behind the cue ball, swing the cue and shoot, then see where the ghost ball really was and whether you cut it thin or thick.</small><i>›</i></a>
     <div class="card glass" id="lastCard" hidden><h2>Last session</h2><div id="lastList"></div><div class="row" style="margin-top:10px"><button class="btn primary" id="lastOpen">Review it shot by shot</button></div></div>
     <div class="card glass" id="histCard" hidden><h2>Your sessions</h2><div class="lbl">Share of shots that made a ball, session by session</div><div id="histChart"></div><div id="histCuts" hidden></div><div id="histList"></div></div>
+    <div class="card glass" id="gateCard" hidden><h2>Tracking scoreboard</h2><div id="gateRows"></div><div class="lbl" id="gateNote" style="margin-top:8px"></div></div>
+    <details class="card glass"><summary><h2 style="display:inline">Settings</h2></summary>
+      <div class="lbl" style="margin:10px 0 8px">Table size</div><div class="seg" id="segFt"></div>
+      <div class="lbl" style="margin:12px 0 8px">Ball finder runs on</div><div class="seg" id="segEng"></div><div class="lbl" id="engHint" style="margin-top:8px"></div>
+    </details>
+    <div class="card glass"><h2>New in V4.0</h2><ul>
+      <li>A new home screen: you pick what you are doing here, including the drill, the BU Exam or a stroke test, and it starts by itself once the table is found. The Menu during play is only for saving the debug file, finding the table again and going home.</li>
+      <li>Coach me (was Coaching test): the stroke is always spelled out in your own tips; the cue ball drawing is bigger, with a ring for each tip, and the dot is the size of a real tip's chalk mark. Three tips is as far out as a tip can go without a miscue (half way to the edge of the ball).</li>
+      <li>The coaching allows for how well the camera reads the balls on your table: about a quarter inch once a Table check with balls has been done, about half an inch without one (the box then says "table not checked"). A quarter inch on the balls moves where the cue ball ends up by about a quarter diamond on most shots, up to a diamond on hard or big-follow ones, so the plan now picks routes that still work with that much doubt.</li>
+      <li>Your stroke: the power, spin and draw tests have their own place on the home screen, with what each found and how many coached shots the app has learned your real speed and spin from.</li>
+    </ul></div>
+    <details class="card glass"><summary><h2 style="display:inline">Earlier versions</h2></summary>
     <div class="card glass"><h2>New in V3.26</h2><ul>
       <li>Every ball is now followed between the app's looks. The app looks properly at the table about 3 times a second, and a ball hit hard covers 3 to 6 feet in that time. It now also follows each ball in the 20 to 30 small camera frames a second it already takes: the cue ball from the moment you strike it, and any ball from the moment something hits it. Tried on 56 of your shots, it stays within about half an inch of the app's own looks.</li>
       <li>What you'll see: the rings stay on moving balls instead of jumping, and the trails after a shot follow the real path, including where a ball went into a pocket. Behind the scenes, the first ball hit and the stroke reading after a coached shot use the same detail.</li>
@@ -276,11 +299,12 @@ a.go { color: inherit; text-decoration: none; }
       <li>The stroke: the strike timed right on hard shots, and a small waggle is not counted as a practice stroke.</li>
       <li>From V3.2: tap any shot after a session to see it from above with its pictures and clip; your stroke from the side, read on every shot.</li>
     </ul></div>
-    <div class="card glass" id="gateCard" hidden><h2>Tracking scoreboard</h2><div id="gateRows"></div><div class="lbl" id="gateNote" style="margin-top:8px"></div></div>
+    </details>
     <div class="card glass" id="crashCard" hidden><h2>Last time the app stopped unexpectedly</h2><p class="lbl" id="crashText" style="margin:0 0 10px"></p><div class="lbl">Tap Save debug below: the file includes that session.</div></div>
     <div class="row"><button class="btn" id="dbgHome">Save debug</button><a class="old" href="v2/">Old version (2.3.3)</a></div>
     <div id="homeMsg"></div>
   </div>
+  <div id="hsheet" hidden><div class="card glass" id="hsheetIn"></div></div>
 </div>
 
 <div id="cam" hidden>
