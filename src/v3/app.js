@@ -2,7 +2,7 @@
 // Watch: find the table, then every look runs the ball finder on the table strip, maps the balls to table inches and
 // hands them to the tracker (src/track.js), which keeps each ball's name and calls the shots. The screen shows what the
 // tracker knows; a tap on a ball renames it. Everything is written to the debug log for Save debug.
-const VERSION = 'V3.27.0';
+const VERSION = 'V3.28.0';
 const $ = s => document.querySelector(s);
 const KEY = 'chalkline.v3', BASE = new URL('./', location.href).href;
 const BALLCOL = ['#f4f1e8', '#e8c11d', '#2a52c9', '#d03a2f', '#6a3fa0', '#e8782a', '#1f8a4c', '#8c2433', '#16181b', '#e8c11d', '#2a52c9', '#d03a2f', '#6a3fa0', '#e8782a', '#1f8a4c', '#8c2433'];
@@ -55,6 +55,7 @@ function tableCam(quad, rot, W, H, e) {
 const A = { ft: 7, engine: 'cpu', live: false, stream: null, phase: 'home', W: 0, H: 0, quad: null, rot: 0, cam: null, P: null, tk: null, box: null, kmax: 1.5, shape: null,
   frame: document.createElement('canvas'), small: document.createElement('canvas'), fctx: null, looks: 0, errs: 0, nShots: 0, sess: null, lastSess: null,
   pics: new Map(), taps: [], stillPic: null, stillPicT: 0, pick: null, timing: [], camInfo: null, man: null, cand: null };
+const REST_MS = { cpu: 200, gpu: 120 }; // the looks' pace while no shot runs (see runLoop)
 const r1 = v => Math.round(v * 10) / 10, r2 = v => Math.round(v * 100) / 100, sleep = ms => new Promise(r => setTimeout(r, ms));
 const numName = n => n === 0 ? 'cue ball' : n == null ? 'unknown ball' : n + ' ball';
 
@@ -486,8 +487,10 @@ async function runLoop() {
       if (!document.hidden) { try { await look(); A.errs = 0; } catch (e) { A.errs++; dbg('error', { m: 'look ' + String(e && e.message || e).slice(0, 160) }); if (A.errs > 5) setStatus('Something is wrong with the ball finder: ' + String(e && e.message || e).slice(0, 60)); await sleep(500); } }
       // the player's pose, between looks while no shot runs (V3.8.11)
       if (!document.hidden && A.tk.S.phase !== 'shot') { try { await poseLook(); } catch (e) { dbg('error', { m: 'pose ' + String(e && e.message || e).slice(0, 120) }); } }
-      // during a shot as fast as the phone goes; otherwise about 5 looks a second (battery and heat)
-      const gap = A.tk.S.phase === 'shot' ? 0 : 200 - (performance.now() - t0);
+      // during a shot as fast as the phone goes; otherwise about 5 looks a second on the processor (battery and heat), and
+      // about 8 on the graphics chip (V3.28: 80 ms a look there, Dec 26; the start of a shot and a ball dropping are seen
+      // sooner, and the bare-cloth checks after a shot come quicker). Rest rate chosen by REST_MS, checked on the next session.
+      const gap = A.tk.S.phase === 'shot' ? 0 : (DET.ep === 'webgpu' ? REST_MS.gpu : REST_MS.cpu) - (performance.now() - t0);
       await sleep(Math.max(document.hidden ? 300 : 0, gap));
     }
   } finally { A.looping = false; }
@@ -537,6 +540,7 @@ async function look() {
   // hands on the table (not a shot): a clip of that too, at most one every 4 s
   if (before !== 'hands' && tk.S.phase === 'hands' && Date.now() - A.handsT > 4000) { A.handsT = Date.now(); const hn = 'hands-' + String(++A.handsN).padStart(3, '0'); clipStart(hn, 2000, 2000); preSave(hn, t); }
   if (tk.S.shots.length > A.nShots) { for (const sh of tk.S.shots.slice(A.nShots)) onShotEnd(sh); A.nShots = tk.S.shots.length; }
+  toastWaitCheck();
   for (const s of tk.S.say.splice(0)) onSay(s);
   drillReadyLook(); buReadyLook(); tcLook();
   // in the stroke test the 1 is put back after every pot: no number stays counted in, so it is found and named again
@@ -597,6 +601,7 @@ function flushShots() {
   const tk = A.tk; if (!tk || !A.sess) return;
   if (tk.S.shots.length > A.nShots) { for (const sh of tk.S.shots.slice(A.nShots)) onShotEnd(sh); A.nShots = tk.S.shots.length; }
   for (const n of tk.S.notes.splice(0)) onLateMade(n);
+  toastWaitCheck(true);
 }
 // A made ball whose pocket was not seen (V3.17, owner Nov 10: at 2 or 3 looks a second a fast ball is gone between looks):
 // worked out from what was seen. Its way: its own path when it was seen moving, else from the cue ball's start through
@@ -646,7 +651,9 @@ function onShotEnd(sh) {
   const dt = (A.sess.drillTries || []).find(x => x.n === sh.n); if (dt) row1.drill = dt;
   if (A.mode === 'coach' && !A.stest) coachShotEnd(sh, row, row1);
   const inTest = !!A.stest; if (inTest) stShot(sh, row);
-  if (row1.notShot !== 'setup' && !dt && !inTest && !A.drill && !A.bu) shotToast(row1); // (V3.22: a drill says Made or Missed itself, after the late check; Nov 16 18:11 it said "nothing in" first) // (a stroke test says its own words) // (a drill shot scored early has said its result already)
+  // (V3.28: while a ball of this shot is out of sight and not yet settled, the line waits for it, up to 2 s, so it is said
+  // once and right instead of "nothing in" then "the 4 went in too" a second later: Dec 26 19:59, shots 5 and 7)
+  if (row1.notShot !== 'setup' && !dt && !inTest && !A.drill && !A.bu) { if (lateOpen(sh)) A.toastWait = { n: sh.n, sh, row: row1, until: performance.now() + 2000 }; else shotToast(row1); } // (V3.22: a drill says Made or Missed itself, after the late check; Nov 16 18:11 it said "nothing in" first) // (a stroke test says its own words) // (a drill shot scored early has said its result already)
   if (A.sess.shots.length % 3 === 0) { A.lastSess = A.sess; save(); }
 }
 // the shot's line (no tap to correct it: owner, Nov 3, no buttons while playing; what the app gets wrong is found in the
@@ -661,6 +668,8 @@ function coachWords(c) {
     else { const a = Math.round(Math.abs(s.along)), b = Math.round(Math.abs(s.side)), t = []; if (a >= 3) t.push(a + ' in ' + (s.along > 0 ? 'long' : 'short')); if (b >= 3) t.push(b + ' in to the side'); w.push('stopped ' + (t.join(', ') || Math.round(s.off) + ' in off the spot')); } }
   return w.length ? ' · ' + w.join(', ') : '';
 }
+function lateOpen(sh) { return !!(A.tk && sh && A.tk.S.tracks.some(tr => tr.ok && tr.state === 'hidden' && tr.lostT != null && tr.lostT >= sh.t0 - 0.6)); }
+function toastWaitCheck(force) { const w = A.toastWait; if (!w) return; if (force || A.tk.S.phase === 'shot' || !lateOpen(w.sh) || performance.now() > w.until) { A.toastWait = null; shotToast(w.row); } }
 function shotToast(row) { toast('Shot ' + row.n + ': ' + shotWords(row) + coachWords(row.coach) + (row.coach && row.coach.landed ? ' · cue ball ' + ({ green: 'in the green: the right side', yellow: 'in the yellow: workable', out: 'outside the zone' })[row.coach.landed] : row.coach && row.coach.zone ? ' · cue ball outside the zone' : '')); }
 // Each ball's path in the shot: the tracker's positions from just before the shot started, kept after it ends (and for the
 // balls that went in) until the next shot starts, so a quick look at the phone after the shot shows the whole of it.
@@ -707,6 +716,7 @@ function onLateMade(n) {
   // (a drill or the exam says Made or Missed itself; in a table check the "shots" are the phone being moved: Nov 17 22:43
   // said balls went in five times)
   if (A.drill || A.bu || A.mode === 'tablecheck') return;
+  if (A.toastWait && A.toastWait.n === n.n) return; // its shot's line has not been said yet: it says this ball too
   toast('Shot ' + n.n + ': ' + (n.num === 0 ? 'the cue ball went in too (scratch)' : 'the ' + (n.num == null ? 'ball' : n.num) + ' went in too') + (n.pocket != null ? ' (' + POCKETS[n.pocket] + (n.seen === false ? ', ⊘ not seen' : '') + ')' : ''));
 }
 // Each ball's own colour, read from the picture while it rests (sets differ: a pink 4, a teal 2, a black 9 with a yellow

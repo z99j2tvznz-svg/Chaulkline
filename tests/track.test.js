@@ -678,3 +678,13 @@ test('V3.24: a ball gone the look the cue ball turns up next to it was struck: w
   const sh = tk.S.shots[tk.S.shots.length - 1];
   assert.ok(sh, 'a shot'); assert.ok(sh.made.some(m => m.num === 5 && m.pocket === 5), JSON.stringify(sh.made) + ' ' + JSON.stringify(tk.S.events.filter(e => /lost|shot|relink|pocket/.test(e.k)).slice(-8)));
 });
+
+test('Dec 26 19:59 (V3.27.0, graphics chip): 10 of 10, and the two balls that went in between looks are called within 0.9 s of the shot\'s end', () => {
+  const { score } = require('../tools/v3/score.js'), { replay } = require('../tools/v3/replay.js');
+  const d = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, 'fixtures/v3/session-20261226-1959.json'), 'utf8'));
+  // live: 10 of 10, the 4 (shot 5) and the 6 (shot 7) said "went in too" 1.2 s after "nothing in". The replay finds one
+  // extra shot (55.9 s, a hand move the live app threw out with the player's pose, which the log does not replay).
+  const r = score(d); assert.strictEqual(r.right, 10); assert.strictEqual(r.falsePots, 0);
+  const tk = replay(d), lags = tk.S.events.filter(e => e.k === 'made_late').map(e => e.t - tk.S.shots.find(s => s.n === e.n).t1);
+  assert.strictEqual(lags.length, 2); for (const l of lags) assert.ok(l < 0.9, 'called ' + l.toFixed(2) + ' s after the shot ended'); // (V3.27: 1.17)
+});

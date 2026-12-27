@@ -2289,3 +2289,26 @@ scoreboard. (A 10:48 session came as part 2 of 2; part 1 still to come.)
 - Tracker, follower and coaching unchanged, so replays of the scored sessions are unchanged by construction.
 - Not verified: Safari 26 on the phone. The first graphics chip session's debug file settles it ('count' lines, and
   whether it runs past 125 looks).
+
+## V3.28.0 (Dec 27) — made balls said in the shot's own line; quicker looks between shots on the graphics chip
+- Dec 26 19:59 (V3.27.0, graphics chip all session): 10 of 10 live; the 4 (shot 5) and the 6 (shot 7) went in between
+  looks and were said "went in too" 1.2 s after "nothing in". In the 17 scored sessions 124 balls were called that way,
+  most 1.0-1.3 s after the shot ended.
+- Why: a ball lost without being seen going in is cleared by clearGone only after 3 bare-cloth looks, 1.5 s since lost,
+  and afterHold (1 s after the shot ends, for the moved balls to be named again first).
+- track.js lateQuick (on): afterHold is skipped when nothing is in doubt: the ball is not the cue ball, it was lost
+  rolling (vLost >= 5 in/s) or while the balls were moving (lostT between the shot's start and its last 1.2 s still), and
+  every ball that moved in the shot is surely named. Dec 26: 1.17 -> 0.71 s after the shot ended (at the live 0.2 s
+  rest pace). All scored sessions: 529 right, 23 false pots, exactly as before.
+  - Tried and dropped: counting bare-cloth looks during the shot and calling at the shot's end: it fixed 35 at once but
+    cost 3 shots (false scratches from the cue ball found again, a hidden 8); limited to struck balls it still cost 1.
+- app.js: when a shot ends with a ball of it still out of sight and unsettled (lateOpen), its line waits up to 2 s
+  (toastWait) and is said once with the late ball in it; onLateMade says nothing of its own then. New rack / End
+  session and a new shot say it at once.
+- Looks between shots on the graphics chip every 120 ms (REST_MS.gpu; was 200, processor unchanged): about 8 a second,
+  so shot starts and the bare-cloth checks come sooner. During a shot the loop already runs flat out (Dec 26: a look
+  every 133 ms, 96 ms of it the finder). Battery and heat over a long session not measured yet.
+- Slow-rate note: lateQuick and toastWait matter less with a faster native look rate, but neither depends on it.
+- Fixture tests/fixtures/v3/session-20261226-1959.json (truth from the shot pictures; one extra replay shot at 55.9 s,
+  a hand move the live app threw out with the pose model). Test: 10 of 10, both late balls within 0.9 s.
+- The swaying-phone test fails about 1 run in 2 on this machine, on V3.27.0 as well; not caused here.

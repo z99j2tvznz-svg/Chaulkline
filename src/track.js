@@ -58,6 +58,7 @@ function makeTracker(P, opts) {
     emptyLooks: 3,      // a hidden ball whose spot shows bare cloth on this many looks in a row ...
     emptyHold: 1.5,     // ... and that has been gone this many s is not there any more (see clearGone)
     afterHold: 1.0,     // s after a shot ends before a ball gone from it is counted in (the moved balls are named again first)
+    lateQuick: true,    // V3.28: no such wait when nothing is in doubt (see clearGone)
     newcomerWait: 8,    // s it waits longer while a ball not yet named, that turned up since, could be the same one
     jawZone: 1.2,       // in past a pocket's circle: a ball resting this deep in the mouth that vanishes in a shot went in
     jumpGap: 0.45,      // s: a ball seen again this soon after it vanished, far off and reading the same, jumped there in one look
@@ -433,7 +434,12 @@ function makeTracker(P, opts) {
       const e = sitsOn(tr, bs, t) || (empty ? empty(tr.x, tr.y) : null); if (e === true) tr.emptyN = (tr.emptyN || 0) + 1; else if (e === false) tr.emptyN = 0;
       if (tr.emptyN < O.emptyLooks || t - tr.lostT < O.emptyHold) continue;
       const sh = S.shots.find(s => s.t1 >= tr.lostT && (tr.lostT >= s.t0 - 0.6 || s.before.some(b => b.key === tr.key && b.state === 'hidden')));
-      if (sh && t - sh.t1 < O.afterHold) continue;
+      // (V3.28) the wait is for the balls that moved to be named again; when every one is surely named, and this ball was
+      // lost rolling or while the balls were moving (not hidden at rest, under an arm), and is not the cue ball (a scratch
+      // keeps the wait: the cue ball is often picked up or found again), there is nothing to wait for
+      const quick = O.lateQuick && sh && tr.num !== 0 && tr.key !== sh.cueKey && ((tr.vLost || 0) >= 5 || (tr.lostT > sh.t0 && tr.lostT < sh.t1 - O.endHold)) &&
+        !ballsNow().some(o => o !== tr && o.state !== 'hidden' && (o.movedT || 0) >= sh.t0 - 0.5 && (o.num == null || !o.sure));
+      if (sh && t - sh.t1 < O.afterHold && !quick) continue;
       // a ball not yet named that turned up since this one vanished may be this one, knocked across the table (Oct 27: the
       // 3 went from the far rail to the near one in a scratch shot and was called in): give the reader time to name it.
       // A newcomer of the other colour (the cue ball put back after a scratch) does not hold this up.
