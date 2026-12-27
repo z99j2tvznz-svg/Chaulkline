@@ -2312,3 +2312,48 @@ scoreboard. (A 10:48 session came as part 2 of 2; part 1 still to come.)
 - Fixture tests/fixtures/v3/session-20261226-1959.json (truth from the shot pictures; one extra replay shot at 55.9 s,
   a hand move the live app threw out with the pose model). Test: 10 of 10, both late balls within 0.9 s.
 - The swaying-phone test fails about 1 run in 2 on this machine, on V3.27.0 as well; not caused here.
+
+## V3.29.0 (Dec 27) — coaching: the stroke always spelled out in the player's own tips, lines a player can check, the plan learns the player's real stroke
+- Owner, Dec 27: "the coaching doesn't seem to make sense"; "coach should specify always and the shot needs to actually be
+  real. It shows about 1 tip of top and says the ball should take a path and it's not even close". Then "build the right
+  thing". Thread "Rethink coaching with pool theory".
+- Review (offline, V3.27 coach.js):
+  - The plan is the winner of a search over simulated strokes, shown as tip, side, a speed word and percentages, with no
+    reason. Moving the balls 0.3 in (the planner's own position doubt) changed the stroke kind or speed on 3 of 4 layouts
+    and the planned stop by up to ~14 in; on one layout the next ball's pocket changed between two looks.
+  - Follow and draw were planned at 0.23 and 0.45 of the radius and drawn as a dot there, which the owner read as "about
+    one tip"; the spin test measured the owner's one tip of side at about 0.17 of the radius. So the simulation played
+    about 2.5 of the player's tips while the player hit one: the planned path could not be the real one (likely cause of
+    the complaint; the old sessions' cue-ball paths at 2-3 looks a second are too coarse to measure it shot by shot).
+  - Nov 17 22:50 read back: the owner's strokes 1.1-1.4 times the plan's speed; the plan never used that.
+  - Percentages from an assumed skill level, never checked against the owner's makes ("Make 100%" common).
+  - Sources for what to show: Dr. Dave, BD Jan 2004 (the 90° rule: a stun cue ball leaves along the tangent line), Apr and
+    May 2004 (the 30° rule: a rolling one at a half-ball hit), Feb 2021 (pattern play); Tom Ross, "Position Play" (BD;
+    exact tip spots cannot be prescribed, several routes are right). Motor learning (guidance hypothesis, Salmoni 1984;
+    evidence mixed, McKay 2022) was considered for fading the stroke advice; the owner wants it always, so it stays.
+- Planner (coach.js):
+  - Follow and draw in the player's tips: -3..3 tips of TIP (the spin test's tip, 0.17 R until then), at most 0.5 R.
+    stroke.tipsV is the count. Very hard only with two tips or more; tier 0's "light draw" is at most 1.5 tips.
+  - Common random numbers: run k of every candidate draws the same errors (rng seeded by the run's number), so strokes are
+    compared on the same misses. The best eight are run to 34 each. Among strokes within 6% of the chosen one (its tier or
+    simpler), the plainest wins: fewer tips of follow/draw, then of side (1.5 each), speed nearer medium (0.5 a step), fewer
+    cushions, no cheat. The "middle of the good stretch" step only changes the speed now (same tip and side).
+    On the 4 jittered layouts the advice still changes on 3 (the options there are real near ties of different leaves);
+    the app plans again only when a ball moves 1.2 in, so a layout keeps one plan.
+  - Each candidate keeps where the cue ball stopped in its runs (made shots): path.land, an ellipse one standard deviation
+    round the middle. path.why: travel after the hit (in), cushions, whether it crosses the next shot's line.
+  - The player's real stroke: o.speedGain scales every speed, o.tipGain the follow and draw; stroke.sg/tg record them.
+  - Ball in hand: the plan again with the cue ball on the spot gives the stroke from there (before: a spot, no stroke).
+- App:
+  - Stroke box: "Pot the 2"; "2 tips of follow, 1 tip right · medium (yours)" in gold, always; the reason in one line
+    (coachContact works out the cue ball's state at the hit from tip, speed and distance: stun, part follow, rolling,
+    drawing; then which line it leaves on, cushions, how far in diamonds, into or across the next ball's line); "An
+    easy / a fair / a hard pot" instead of percentages. The ball drawing has a faint ring per tip (3 tips = half radius).
+  - On the table: the stun line and the roll line from the ghost ball (1.5 diamonds, light blue, labelled), and the
+    landing area (dashed ellipse). Kicks and safeties draw neither line.
+  - After the shot: where it stopped against the target in diamonds to the nearest quarter, long or short and off its line
+    (coachSay and the shot's line).
+  - Calibration: each sure read-back (fitStroke) stores speed and tip ratios against the plan's own (chalkline.v3.coachcal,
+    last 40). coachGains: median, pulled toward 1 by n/(n+4), from 3 reads; clamped 0.6-1.6. Logged as coach_cal.
+- Not verified: the drawn paths against real ones on the phone at the new look rate. The next coaching session's
+  coach_fit and coach_cal lines settle it: the plan's direction off the object ball and the stop against what happened.

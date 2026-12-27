@@ -128,13 +128,21 @@ function coachFactory(sim) {
     // being what the spin test measured (0.17 of the radius until then), up to two tips in the search and three for the best
     const SP = o0.speeds && o0.speeds.length === 3 && o0.speeds.every(v => v > 0.3 && v < 15) ? o0.speeds : [1.6, 3.2, 6];
     // (V3.17: and very hard, half again the hard roll: a draw near break speed, owner Nov 10)
-    const MPH = [SP[0], Math.sqrt(SP[0] * SP[1]), SP[1], Math.sqrt(SP[1] * SP[2]), SP[2], 1.5 * SP[2]], TRY = [0, 1, 2, 3, 4, 5];
+    // (V3.29: o0.speedGain, how hard the player really hits each word against the plan, read back from their coached strokes)
+    const SG = o0.speedGain > 0.6 && o0.speedGain < 1.7 ? o0.speedGain : 1, TG = o0.tipGain > 0.4 && o0.tipGain < 1.6 ? o0.tipGain : 1;
+    const MPH = [SP[0], Math.sqrt(SP[0] * SP[1]), SP[1], Math.sqrt(SP[1] * SP[2]), SP[2], 1.5 * SP[2]].map(v => v * SG), TRY = [0, 1, 2, 3, 4, 5];
     const SPEED_WORD = ['soft', 'soft to medium', 'medium', 'medium to hard', 'hard', 'very hard'];
-    const TR = o0.tipRange || {}, BD = TR.draw < -0.1 && TR.draw > -0.8 ? TR.draw : -0.45, BF = TR.follow > 0.1 && TR.follow < 0.8 ? TR.follow : 0.45;
-    const TIPS = [BD, BD / 2, 0, BF / 2, BF], TIP = o0.spinTip > 0.05 && o0.spinTip < 0.4 ? o0.spinTip : 0.17, SIDES = [-2, -1, 0, 1, 2].map(k => k * TIP);
+    // V3.29 (owner, Dec 27: "it shows about 1 tip of top and says the ball should take a path and it's not even close"): the
+    // follow and draw are planned in the player's own tips, the same unit as the side spin (the spin test measured what the
+    // player's "one tip" does: about 0.17 of the radius until then), up to three tips each way (half the radius, the miscue
+    // limit). Before, follow and draw were half and nearly the whole of the half radius (0.23 and 0.45), drawn as a dot the
+    // player read as about one tip, while the simulation played two and a half of the player's tips. o0.tipGain: the
+    // player's real follow and draw against the plan's, read back from their coached strokes (fitStroke), 1 until known
+    const TIP = o0.spinTip > 0.05 && o0.spinTip < 0.4 ? o0.spinTip : 0.17, SIDES = [-2, -1, 0, 1, 2].map(k => k * TIP);
+    const TIPV = TIP * (o0.tipGain > 0.4 && o0.tipGain < 1.6 ? o0.tipGain : 1), TIPS = [...new Set([-3, -2, -1, 0, 1, 2, 3].map(k => +Math.max(-0.5, Math.min(0.5, k * TIPV)).toFixed(3)))]; // (at most half the radius: the miscue limit)
     const init = () => [{ id: 0, x: cue.x, y: cue.y }].concat(objs.map(o => ({ id: o.n, x: o.x, y: o.y })));
     const run = (ang, v, a, b) => sim(init(), { angle: ang, speed: v, a, b }, P, { record: true, only: new Set([0]), maxT: 9 });
-    const strokeOf = (p, a, b) => ({ tip: +b.toFixed(2), side: +a.toFixed(2), tips: Math.round(a / TIP), power: p + 1, mph: +MPH[p].toFixed(1), speed: SPEED_WORD[p], kind: b < -0.1 ? 'draw' : b > 0.1 ? 'follow' : 'center' });
+    const strokeOf = (p, a, b) => ({ tip: +b.toFixed(2), side: +a.toFixed(2), tips: Math.round(a / TIP), tipsV: Math.round(b / TIPV), sg: +SG.toFixed(3), tg: +TG.toFixed(3), power: p + 1, mph: +MPH[p].toFixed(1), speed: SPEED_WORD[p], kind: b < -0.1 ? 'draw' : b > 0.1 ? 'follow' : 'center' });
     function after(r) { const ht = r.hitAt ? r.hitAt.t : 0, pts = (r.paths[0] || []).filter(q => q[0] >= ht).map(q => [q[1], q[2]]); return pts; }
     // ---- the plan for A (V3.12): every kind of shot, with real percentages ----
     // Strokes run in the simulation; each candidate run again with a good amateur's errors (aim 0.2 degrees, speed 8%, tip
@@ -170,7 +178,6 @@ function coachFactory(sim) {
       return best;
     }
     function searchA(out, zoneAt) {
-      const R0 = rng(1234 + Math.round(cue.x * 7 + cue.y * 13));
       const potted = r => r.pocketed.some(q => q.id === A.n) && !r.pocketed.some(q => q.id === 0) && r.firstHit === A.n;
       // the next shot's chance from where the cue ball stopped (the zone), a little more coming in along the zone's line
       const nextQ = r => {
@@ -220,6 +227,10 @@ function coachFactory(sim) {
       const mc = (c, N) => {
         let made = 0, q = 0, legal = 0, opp = 0;
         for (let i = 0; i < N; i++) {
+          // (V3.29: the same errors for every candidate, run k of each drawing the same numbers: common random numbers, so two
+          // strokes are compared on the same misses and the choice no longer turns on which got the luckier draws. Moving the
+          // balls a quarter inch changed the stroke on 3 of 4 layouts before, Dec 27)
+          const R0 = rng(7919 + 104729 * ((c.nN || 0) + i));
           // (the speed error grows past medium: shots near the top of the speed range are harder to control, Tom Ross)
           const ea = gauss(R0) * AIM_SD * diff(c), ev = 1 + gauss(R0) * 0.08 * (1 + 0.15 * Math.max(0, c.p - 2)), es = gauss(R0) * 0.05, et = gauss(R0) * 0.05;
           const r = runAll(c.ang + ea, MPH[c.p] * 17.6 * ev, c.a + es, Math.max(-0.55, Math.min(0.55, c.b + et)), c.init);
@@ -234,6 +245,8 @@ function coachFactory(sim) {
             const r2 = runAll(Math.atan2(G[1] - c1.y, G[0] - c1.x) + (c.da || 0) + ea, MPH[c.p] * 17.6 * ev, c.a + es, Math.max(-0.55, Math.min(0.55, c.b + et)), balls);
             rq = r2.pocketed.some(z => z.id === 0) ? null : r2; // a scratch there: no leave
           }
+          // (V3.29: where the cue ball really ends up with the player's misses, for the landing area drawn round the stop)
+          { const z = rq && rq.final.find(f => f.id === 0); if (z) { (c.stops || (c.stops = [])).push([z.x, z.y]); if (c.stops.length > 80) c.stops.shift(); } }
           q += rq ? nextQ(rq) : 0;
         }
         // (V3.15: runs added to the candidate's earlier ones, so the final check pools them rather than replacing them)
@@ -276,7 +289,7 @@ function coachFactory(sim) {
           let da0 = null;
           for (const b of TIPS) {
             if (jack && (b < 0 || p > 2)) continue; // (cue raised: no draw, medium at most)
-            if (p === 5 && Math.abs(b) < 0.2) continue; // (very hard only for a real draw or follow)
+            if (p === 5 && Math.abs(b) < 1.5 * TIPV) continue; // (very hard only for a real draw or follow: two tips or more)
             for (const da of da0 == null ? [0, 0.5, -0.5, 1, -1, 1.5, -1.5] : [da0, da0 + 0.5, da0 - 0.5]) { const r = runAll(ang0 + da * D2R, MPH[p] * 17.6, a, b, ini); if (potted(r)) { da0 = da; direct.push({ kind: 'pot', o, s, ang: ang0 + da * D2R, da: da * D2R, p, a, b, r, init: ini, tight, v0: nextQ(r) * railF(r) * (tight.length ? 0.9 : 1), rf: railF(r) * (tight.length ? 0.9 : 1) }); break; } }
           }
         }
@@ -342,7 +355,8 @@ function coachFactory(sim) {
       if (!all.length) return null;
       all.sort((x, y) => y.value - x.value);
       // the best three again with more runs before one is picked (a small sample flatters the lucky one)
-      const fin = all.slice(0, 3).map(c => mc(c, 24)); fin.sort((x, y) => y.value - x.value); all.sort((x, y) => y.value - x.value);
+      // (V3.29: the best eight, so the near ties below are judged on the same number of runs)
+      const fin = all.slice(0, 8).map(c => c.nN < 34 ? mc(c, 34 - c.nN) : c); fin.sort((x, y) => y.value - x.value); all.sort((x, y) => y.value - x.value);
       let w = fin[0];
       // the simplest stroke that does the job (V3.22, Nov 16 18:02: routine pots were planned at break speed round three or
       // four cushions, because simplicity was only a tie-breaker in a search for the best score). Dr. Dave's first pattern
@@ -350,13 +364,21 @@ function coachFactory(sim) {
       // light draw up to medium-hard, no side, at most two cushions; 1 any draw or follow up to hard; 2 side spin, three
       // cushions; 3 anything. The simplest tier whose best is within 10% of the best of all is played.
       const tierOf = c => { if (c.kind !== 'pot') return 3; const tk = Math.abs(Math.round(c.a / TIP)), nr = rails(after(c.r));
-        if (!tk && c.p <= 3 && c.b >= -0.26 && nr <= 2) return 0; if (!tk && c.p <= 4 && nr <= 2) return 1; if (tk <= 2 && c.p <= 4 && nr <= 3) return 2; return 3; };
+        if (!tk && c.p <= 3 && c.b >= -1.5 * TIPV && nr <= 2) return 0; if (!tk && c.p <= 4 && nr <= 2) return 1; if (tk <= 2 && c.p <= 4 && nr <= 3) return 2; return 3; };
       if (w.kind === 'pot') {
         for (let t = 0; t < tierOf(w); t++) {
           const cs = all.filter(c => c.kind === 'pot' && tierOf(c) === t); if (!cs.length) continue;
           const b = cs.reduce((x, y) => (y.value > x.value ? y : x)); if (b.nN < 34) mc(b, 24);
           if (b.value >= 0.9 * w.value) { w = b; break; }
         }
+      }
+      // (V3.29: near ties go to the plainest stroke, in a fixed order: fewer tips of follow or draw, then of side, the speed
+      // nearer medium, fewer cushions, no cheating the pocket. Strokes within 6% of each other are the same plan to a player;
+      // which one scored a little higher turned on a quarter inch of where the balls were read, so the advice changed with it)
+      if (w.kind === 'pot') {
+        const tw = tierOf(w), cx = c => Math.abs(Math.round(c.b / TIPV)) + 1.5 * Math.abs(Math.round(c.a / TIP)) + 0.5 * Math.abs(c.p - 2) + 0.5 * Math.max(0, rails(after(c.r)) - 1) + (c.cheat ? 0.5 : 0);
+        let best = w; for (const c of fin) { if (c.kind !== 'pot' || tierOf(c) > tw || c.value < 0.94 * w.value) continue; if (cx(c) < cx(best) - 1e-9) best = c; }
+        w = best;
       }
       const tierW = tierOf(w);
       // (V3.18: of the strokes within 5% of the best, of its kind, the one whose stop is nearest the middle of the good stretch
@@ -367,7 +389,7 @@ function coachFactory(sim) {
         // (along the zone of the pocket that leave is best for: the next ball's pocket stays the same)
         const zb = s0 ? zones.reduce((b, z) => (zv(z, s0) > zv(b, s0) ? z : b), zones[0]) : null;
         if (s0 && zb) { const cB = [Zb.x, Zb.y], run = lineRun(cB, Math.atan2(s0[1] - cB[1], s0[0] - cB[0]), p => zv(zb, p));
-          if (run) { let bd = 1e9; for (const c of fin.concat(all)) { if (c.kind !== w.kind || c.value < 0.95 * w.value || tierOf(c) > tierW) continue; const p = stopOf(c); if (!p || Math.hypot(p[0] - s0[0], p[1] - s0[1]) > 14) continue; const d = Math.hypot(p[0] - run.mid[0], p[1] - run.mid[1]); if (d < bd) { bd = d; w = c; } } } }
+          if (run) { let bd = 1e9; for (const c of fin.concat(all)) { if (c.kind !== w.kind || c.value < 0.95 * w.value || tierOf(c) > tierW || Math.abs(c.b - w.b) > 1e-6 || Math.abs(c.a - w.a) > 1e-6) continue; const p = stopOf(c); if (!p || Math.hypot(p[0] - s0[0], p[1] - s0[1]) > 14) continue; const d = Math.hypot(p[0] - run.mid[0], p[1] - run.mid[1]); if (d < bd) { bd = d; w = c; } } } }
       }
       const alt = fin.concat(all).find(c => c.kind !== w.kind);
       // the band of the cue ball's path: the same stroke aimed to the inside and to the outside of the pocket (A still in)
@@ -384,7 +406,14 @@ function coachFactory(sim) {
       const full = sim(w.init || init(), { angle: w.ang, speed: MPH[w.p] * 17.6, a: w.a, b: w.b }, P, { record: true, maxT: 9 }), others = [];
       for (const id of Object.keys(full.paths)) { const n = +id; if (n === 0 || n === A.n) continue; const q = full.paths[id]; if (q.length < 2) continue; const a0 = q[0], a1 = q[q.length - 1]; if (Math.hypot(a1[1] - a0[1], a1[2] - a0[2]) < 0.8) continue; others.push({ n, pts: q.map(z => [z[1], z[2]]), in: full.pocketed.some(z => z.id === n) }); }
       const alts = all.slice(0, 4).map(c => ({ kind: c.kind, pocket: c.o ? c.o.pi : null, tip: +c.b.toFixed(2), side: +c.a.toFixed(2), tips: Math.round(c.a / TIP), power: c.p + 1, speed: SPEED_WORD[c.p], make: +c.pMake.toFixed(2), next: +c.pNext.toFixed(2), value: +c.value.toFixed(3) }));
-      return { kind: w.kind, val: w.value, pocket: w.o ? w.o.pi : null, cut: Math.round(w.s.cut || 0), ghost: w.s.G, pts: after(w.r), pre: w.kind === 'kick' || w.kind === 'kick2' ? pathOf(w.r, 0, false) : null, ob: w.kind !== 'safety' ? pathOf(w.r, A.n, true) : null, tight: w.tight && w.tight.length ? w.tight : null,
+      // (V3.29) where the cue ball ends with the player's misses (the made runs): an ellipse a standard deviation round the
+      // middle, so the screen shows a place, not a line that only an exact stroke follows; and what the stroke is for, for the
+      // words: how far the cue ball travels after the hit, how many cushions, and whether it crosses the next shot's line
+      let land = null; if (w.stops && w.stops.length >= 6) { const n = w.stops.length, mx = w.stops.reduce((a, z) => a + z[0], 0) / n, my = w.stops.reduce((a, z) => a + z[1], 0) / n;
+        let sxx = 0, syy = 0, sxy = 0; for (const z of w.stops) { sxx += (z[0] - mx) ** 2; syy += (z[1] - my) ** 2; sxy += (z[0] - mx) * (z[1] - my); } sxx /= n; syy /= n; sxy /= n;
+        const tr = (sxx + syy) / 2, dt = Math.sqrt(Math.max(0, ((sxx - syy) / 2) ** 2 + sxy * sxy)); land = { c: [+mx.toFixed(1), +my.toFixed(1)], a: +Math.sqrt(tr + dt).toFixed(1), b: +Math.sqrt(Math.max(0, tr - dt)).toFixed(1), ang: +(0.5 * Math.atan2(2 * sxy, sxx - syy)).toFixed(3), n }; }
+      const wStop = w.r.final.find(q => q.id === 0), why = w.kind === 'safety' ? null : { travel: Math.round(travel(w.r)), rails: rails(after(w.r)), crosses: !!(zoneAt && wStop && crosses(w.r, [wStop.x, wStop.y])) };
+      return { land, why, kind: w.kind, val: w.value, pocket: w.o ? w.o.pi : null, cut: Math.round(w.s.cut || 0), ghost: w.s.G, pts: after(w.r), pre: w.kind === 'kick' || w.kind === 'kick2' ? pathOf(w.r, 0, false) : null, ob: w.kind !== 'safety' ? pathOf(w.r, A.n, true) : null, tight: w.tight && w.tight.length ? w.tight : null,
         stroke: Object.assign(strokeOf(w.p, w.a, w.b), { hard: w.kind === 'safety' ? false : w.pMake < 0.6 || w.pNext < 0.5, jacked: !!out.jacked }, w.cheat ? { cheat: w.cheat } : {}),
         fan: lo && hi && lo !== hi ? [after(lo), after(hi)] : null, fanThin, others, tier: tierW, p: c0 ? [c0.x, c0.y] : null, make: +w.pMake.toFixed(2), next: +w.pNext.toFixed(2), legal: w.legal != null ? +w.legal.toFixed(2) : null, opp: w.opp != null ? +w.opp.toFixed(2) : null,
         zone: +w.pNext.toFixed(2), robust: +w.pMake.toFixed(2), alts, alt: alt ? { kind: alt.kind, make: +alt.pMake.toFixed(2), value: +alt.value.toFixed(2) } : null };
@@ -455,7 +484,7 @@ function coachFactory(sim) {
     function finishA(out) {
       const o = pA.find(q => q.pi === out.A.pocket), s = o ? shot(pt(cue), A, o, []) : null;
       const pl = sim && !inHand ? searchA(out, null) : null; if (!pl && !s) return;
-      out.path = pl ? { shot: pl.kind, ghost: pl.ghost, pts: pl.pts, pre: pl.pre, ob: pl.ob, kind: pl.stroke.kind, s: pl.stroke.tip, cut: pl.cut, stroke: pl.stroke, fan: pl.fan, others: pl.others || [], tier: pl.tier, p: pl.p, make: pl.make, next: pl.next, legal: pl.legal, opp: pl.opp, alts: pl.alts, alt: pl.alt, noShape: true } : { ghost: s.G, pts: [], cut: Math.round(s.cut), noShape: true };
+      out.path = pl ? { land: pl.land, why: pl.why, shot: pl.kind, ghost: pl.ghost, pts: pl.pts, pre: pl.pre, ob: pl.ob, kind: pl.stroke.kind, s: pl.stroke.tip, cut: pl.cut, stroke: pl.stroke, fan: pl.fan, others: pl.others || [], tier: pl.tier, p: pl.p, make: pl.make, next: pl.next, legal: pl.legal, opp: pl.opp, alts: pl.alts, alt: pl.alt, noShape: true } : { ghost: s.G, pts: [], cut: Math.round(s.cut), noShape: true };
       if (pl && pl.pocket != null) out.A.pocket = pl.pocket;
     }
     const out = { L, W, R, order: ord.map(o => o.n), A: { n: A.n, pocket: null }, B: B ? { n: B.n, pocket: null } : null, C: C ? { n: C.n, pocket: null } : null, step: STEP, nx, ny, origin: [R, R], cells: null, path: null, spot: null, route: null };
@@ -520,7 +549,7 @@ function coachFactory(sim) {
     out.cells = bestZ.g; if (inHand) out.A.pocket = bestZ.o.pi; else out.B.pocket = bestZ.o.pi;
     if (!inHand) {
       out.A.pocket = pl ? pl.pocket : easiestA();
-      if (pl) out.path = { shot: pl.kind, ghost: pl.ghost, pts: pl.pts, pre: pl.pre, ob: pl.ob, kind: pl.stroke.kind, s: pl.stroke.tip, cut: pl.cut, stroke: pl.stroke, fan: pl.fan || null, fanThin: pl.fanThin, others: pl.others || [], tier: pl.tier, tight: pl.tight, p: pl.p, make: pl.make, next: pl.next, legal: pl.legal, opp: pl.opp, zone: pl.zone, robust: pl.robust, alts: pl.alts, alt: pl.alt };
+      if (pl) out.path = { land: pl.land, why: pl.why, shot: pl.kind, ghost: pl.ghost, pts: pl.pts, pre: pl.pre, ob: pl.ob, kind: pl.stroke.kind, s: pl.stroke.tip, cut: pl.cut, stroke: pl.stroke, fan: pl.fan || null, fanThin: pl.fanThin, others: pl.others || [], tier: pl.tier, tight: pl.tight, p: pl.p, make: pl.make, next: pl.next, legal: pl.legal, opp: pl.opp, zone: pl.zone, robust: pl.robust, alts: pl.alts, alt: pl.alt };
       else finishA(out);
     }
     // the zone's spot the plan aims for, the shot on B from there and where the cue ball goes on to for C
@@ -553,6 +582,12 @@ function coachFactory(sim) {
     out.shapes = shapes(out, Zb);
     out.zoneFan = zoneFan(Zb, out.spot); out.target = out.zoneFan ? out.zoneFan.ideal : out.spot;
     noShot(out);
+    // V3.29 (owner, Dec 27: the coach should always say the stroke): ball in hand gave the spot and no stroke. The same plan
+    // again with the cue ball on that spot, for the stroke from there
+    if (inHand && out.spot && sim && !o0.inner) {
+      const r2 = plan(balls.filter(b => b.n !== 0).concat([{ n: 0, x: out.spot[0], y: out.spot[1] }]), P, Object.assign({}, o0, { inHand: false, inner: true }));
+      if (r2 && r2.path && r2.path.stroke) { out.path = Object.assign({}, r2.path, { inHand: true, make: r2.path.make, next: r2.path.next }); out.A.pocket = r2.A.pocket; }
+    }
     out.ms = Date.now() - t0;
     return out;
   }

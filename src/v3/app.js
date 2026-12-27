@@ -2,7 +2,7 @@
 // Watch: find the table, then every look runs the ball finder on the table strip, maps the balls to table inches and
 // hands them to the tracker (src/track.js), which keeps each ball's name and calls the shots. The screen shows what the
 // tracker knows; a tap on a ball renames it. Everything is written to the debug log for Save debug.
-const VERSION = 'V3.28.0';
+const VERSION = 'V3.29.0';
 const $ = s => document.querySelector(s);
 const KEY = 'chalkline.v3', BASE = new URL('./', location.href).href;
 const BALLCOL = ['#f4f1e8', '#e8c11d', '#2a52c9', '#d03a2f', '#6a3fa0', '#e8782a', '#1f8a4c', '#8c2433', '#16181b', '#e8c11d', '#2a52c9', '#d03a2f', '#6a3fa0', '#e8782a', '#1f8a4c', '#8c2433'];
@@ -664,8 +664,10 @@ function coachWords(c) {
   if (!c) return ''; const w = [], s = c.stop;
   // (V3.25: the angle it came off the object ball is no longer said: at two or three looks a second it read 116 to 170
   // degrees on Nov 17 22:50's made shots; the stroke read back (fitStroke) says what the stroke did)
-  if (s) { if (s.off <= 4) w.push('stopped on the spot'); else if (s.along == null) w.push('stopped ' + Math.round(s.off) + ' in off the spot');
-    else { const a = Math.round(Math.abs(s.along)), b = Math.round(Math.abs(s.side)), t = []; if (a >= 3) t.push(a + ' in ' + (s.along > 0 ? 'long' : 'short')); if (b >= 3) t.push(b + ' in to the side'); w.push('stopped ' + (t.join(', ') || Math.round(s.off) + ' in off the spot')); } }
+  // (V3.29: in diamonds to the nearest quarter, as players say it, owner Oct 22)
+  const D = A.P.L / 8, qd = x => { const k = Math.max(0.25, Math.round(Math.abs(x) / D * 4) / 4), f = { 0.25: '¼', 0.5: '½', 0.75: '¾' }[k % 1] || ''; return (Math.floor(k) || '') + f + ' diamond' + (k > 1 ? 's' : ''); };
+  if (s) { if (s.off < D / 8) w.push('stopped on the spot'); else if (s.along == null) w.push('stopped ' + qd(s.off) + ' off the spot');
+    else { const t = []; if (Math.abs(s.along) >= D / 8) t.push(qd(s.along) + ' ' + (s.along > 0 ? 'long' : 'short')); if (Math.abs(s.side) >= D / 8) t.push(qd(s.side) + ' to the side'); w.push('stopped ' + (t.join(', ') || qd(s.off) + ' off the spot')); } }
   return w.length ? ' · ' + w.join(', ') : '';
 }
 function lateOpen(sh) { return !!(A.tk && sh && A.tk.S.tracks.some(tr => tr.ok && tr.state === 'hidden' && tr.lostT != null && tr.lostT >= sh.t0 - 0.6)); }
@@ -1741,9 +1743,10 @@ function fitDone2(rec) {
   if (rec.done) return; rec.done = true; const f = rec.fit, c = rec.c;
   if (!f || f.error) { dbg('coach_fit', { n: rec.n, error: f && f.error ? f.error.slice(0, 120) : 'none' }); return; }
   // (a late call may have changed the miss to a make, and its pocket: the cut said only for a real miss)
-  const w = COACH.strokeWords(c.madeA ? Object.assign({}, f, { cut: null }) : f, rec.plan, c.madeA, (coachOpts().speeds || null));
+  const w = COACH.strokeWords(c.madeA ? Object.assign({}, f, { cut: null }) : f, rec.plan, c.madeA, (coachOpts().speeds || [1.6, 3.2, 6]).map(v => v * ((c.stroke && c.stroke.sg) || 1)));
   c.fit = { v: f.v, mph: f.mph, b: f.b, aim: f.aim, err: f.err, obErr: f.obErr, cut: c.madeA ? null : f.cut, need: f.need, sure: f.sure, words: w.words };
   dbg('coach_fit', Object.assign({ n: rec.n, made: c.madeA, landed: c.landed, plan: { mph: +(rec.plan.v / 17.6).toFixed(1), b: rec.plan.b, a: rec.plan.a, speed: rec.plan.speed } }, f, { words: w.words }));
+  coachCalAdd(rec, f);
   if (A.mode !== 'coach' || A.stest) return;
   coachSay(c, w);
 }
@@ -1752,6 +1755,12 @@ function coachSay(c, w) {
   const top = !c.madeA ? ['Missed' + (w.cut ? ': ' + w.cut : ''), 'no'] : c.landed === 'green' ? ['In the green', 'ok'] : c.landed === 'yellow' ? ['In the yellow', 'mid'] : c.landed === 'out' ? ['Outside the zone', 'out'] : ['Made', 'ok'];
   const rest = w.words.filter(x => x !== w.cut).map(x => x.replace(/ \((.+), the plan said (.+)\)$/, ' ($1, not $2)'));
   // (a good stroke said only when the read is sure of both the speed and the tip)
+  // (V3.29: where it stopped against the target, in diamonds to the nearest quarter: long or short along its way in, and off
+  // to the side of it)
+  const D = A.P.L / 8, qd = x => { const k = Math.round(Math.abs(x) / D * 4) / 4, f = { 0.25: '¼', 0.5: '½', 0.75: '¾' }[k % 1] || ''; return (Math.floor(k) || '') + f + ' diamond' + (k > 1 ? 's' : ''); };
+  if (c.madeA && c.stop && c.stop.off != null) { const al = c.stop.along, sd = c.stop.side, bits = [];
+    if (al != null && Math.abs(al) >= D / 8) bits.push(qd(al) + (al > 0 ? ' long' : ' short')); if (sd != null && Math.abs(sd) >= D / 8) bits.push(qd(sd) + ' off its line');
+    rest.unshift(bits.length ? bits.join(', ') : c.stop.off < D / 8 ? 'on the spot' : qd(c.stop.off) + ' from the spot'); }
   const low = rest.length ? rest.map(x => x[0].toUpperCase() + x.slice(1)).join(' · ') : c.madeA && w.sure && (c.landed === 'green' || c.landed === 'yellow') ? 'Good stroke' : w.sure ? 'Stroke as planned' : '';
   const el = $('#coachSay'); if (!el) return; el.className = top[1]; el.innerHTML = '<b>' + top[0] + '</b>' + (low ? '<span>' + low + '</span>' : ''); el.hidden = false;
   clearTimeout(CO.sayT); CO.sayT = setTimeout(() => { el.hidden = true; }, 5500);
@@ -1848,6 +1857,30 @@ function drawCoach1(c, S2, F) {
     // (the cue ball's line after the hit: solid, a thin dark edge so it reads on the cloth)
     c.beginPath(); p.path.pts.forEach((q, i) => { const a = S2(A.cam.proj(q[0], q[1], A.P.R)); i ? c.lineTo(a[0], a[1]) : c.moveTo(a[0], a[1]); }); c.lineWidth = 2.6; c.strokeStyle = 'rgba(11,16,20,.4)'; c.stroke(); c.lineWidth = 1.3; c.strokeStyle = 'rgba(244,241,232,.95)'; c.stroke();
   }
+  // V3.29: the two lines every player can check at the table, from the ghost ball: the stun line (the tangent line, where a
+  // cue ball with no follow or draw at the hit goes, Dr. Dave's 90° rule) and the roll line (where a rolling one ends up, the
+  // 30° rule at a half-ball hit; 5/7 of the tangent speed plus 2/7 of the forward roll), a diamond and a half long; and where
+  // the cue ball ends up with a player's normal misses (the planner's runs), round the stop
+  // (ball in hand: from the spot the plan puts the cue ball on, with the cue ball's way from there)
+  const cueH = p.inHand && p.spot ? { x: p.spot[0], y: p.spot[1] } : null;
+  if (cueH && p.path && p.path.pts && p.path.pts.length > 1) { c.beginPath(); p.path.pts.forEach((q, i) => { const a = S2(A.cam.proj(q[0], q[1], A.P.R)); i ? c.lineTo(a[0], a[1]) : c.moveTo(a[0], a[1]); }); c.lineWidth = 2.6; c.strokeStyle = 'rgba(11,16,20,.4)'; c.stroke(); c.lineWidth = 1.3; c.strokeStyle = 'rgba(244,241,232,.95)'; c.stroke(); }
+  if (p.path && p.path.ghost && (cue || cueH) && p.path.shot !== 'safety' && p.path.shot !== 'kick' && p.path.shot !== 'kick2') {
+    const G = p.path.ghost, An = CO.balls && CO.balls.find(b => b.n === p.A.n);
+    const cb = cueH || cue;
+    if (An) { const vl = Math.hypot(G[0] - cb.x, G[1] - cb.y), v = [(G[0] - cb.x) / vl, (G[1] - cb.y) / vl], ul = Math.hypot(An.x - G[0], An.y - G[1]), u = [(An.x - G[0]) / ul, (An.y - G[1]) / ul];
+      const vu = v[0] * u[0] + v[1] * u[1], tt = [v[0] - vu * u[0], v[1] - vu * u[1]], tl = Math.hypot(tt[0], tt[1]), len = 1.5 * A.P.L / 8;
+      const seg = (d, lab) => { const e = [G[0] + d[0] * len, G[1] + d[1] * len], a = S2(A.cam.proj(G[0], G[1], A.P.R)), b = S2(A.cam.proj(e[0], e[1], A.P.R));
+        c.setLineDash([3, 4]); c.lineWidth = 2.4; c.strokeStyle = 'rgba(11,16,20,.35)'; c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke(); c.lineWidth = 1.2; c.strokeStyle = 'rgba(140,200,255,.85)'; c.stroke(); c.setLineDash([]);
+        c.font = '600 10px system-ui, -apple-system, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = 'rgba(140,200,255,.95)'; c.fillText(lab, b[0], b[1] - 8); };
+      if (tl > 0.05) { const t = [tt[0] / tl, tt[1] / tl], sn = tl, w = [5 / 7 * sn * t[0] + 2 / 7 * v[0], 5 / 7 * sn * t[1] + 2 / 7 * v[1]], wl = Math.hypot(w[0], w[1]); seg(t, 'stun'); seg([w[0] / wl, w[1] / wl], 'roll'); }
+      else seg(v, 'roll'); }
+  }
+  const ld = p.path && p.path.land;
+  if (ld && ld.c && isFinite(ld.a) && isFinite(ld.b)) {
+    const ca = Math.cos(ld.ang), sa = Math.sin(ld.ang), ra = Math.max(A.P.R, ld.a), rb = Math.max(A.P.R, ld.b); c.beginPath();
+    for (let k = 0; k <= 32; k++) { const t = k / 32 * Math.PI * 2, X = ld.c[0] + ra * Math.cos(t) * ca - rb * Math.sin(t) * sa, Y = ld.c[1] + ra * Math.cos(t) * sa + rb * Math.sin(t) * ca, q = S2(A.cam.proj(X, Y, 0)); k ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1]); }
+    c.closePath(); c.fillStyle = 'rgba(244,241,232,.10)'; c.fill(); c.setLineDash([4, 3]); c.lineWidth = 1.3; c.strokeStyle = 'rgba(244,241,232,.6)'; c.stroke(); c.setLineDash([]);
+  }
   // the perfect spot: a ball-sized ring with a dot (V3.18: the middle of the zone's good stretch, where a little long or short
   // still leaves the cue ball good)
   const tg = p.target || p.spot;
@@ -1866,33 +1899,58 @@ function drawCoach1(c, S2, F) {
 function coachNoShot(c, F, ns) {
   const x = F.x + 20, y = F.y + F.h - 30 - 70; c.fillStyle = 'rgba(11,16,20,.6)'; c.beginPath(); c.roundRect ? c.roundRect(x, y, 300, 58, 12) : c.rect(x, y, 300, 58); c.fill();
   c.font = '600 13px system-ui, -apple-system, sans-serif'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillStyle = 'rgba(255,184,77,.95)'; c.fillText('No clean pot on the ' + ns.n, x + 14, y + 19);
-  c.font = '500 11px system-ui, -apple-system, sans-serif'; c.fillStyle = 'rgba(244,241,232,.85)'; c.fillText((ns.why === 'blocked' ? 'Every pocket is blocked' : 'Blocked or too thin') + ': a bank or a safety (not planned yet)', x + 14, y + 40);
+  c.font = '500 11px system-ui, -apple-system, sans-serif'; c.fillStyle = 'rgba(244,241,232,.85)'; c.fillText((ns.why === 'blocked' ? 'Every pocket is blocked' : 'Blocked or too thin') + ': no stroke found, play it safe', x + 14, y + 40);
+}
+// V3.29 (owner, Dec 27: "coach should specify always and the shot needs to actually be real"): the stroke spelled out in
+// the player's own tips (follow or draw, and side), the speed in their own words, what it does in one line (the cue ball's
+// state at the hit: stun, rolling or drawing, and so which of the lines it leaves on; where it goes and how far in
+// diamonds), and how hard the pot is in a word. No percentages: they came from a guessed skill level never checked
+// against the player's own makes ("Make 100%" was common).
+function coachTipWords(st) {
+  const tv = st.tipsV != null ? st.tipsV : Math.round((st.tip || 0) / 0.17), tk = st.tips || 0, n = k => (Math.abs(k) === 1 ? '1 tip' : Math.abs(k) + ' tips');
+  return (tv > 0 ? n(tv) + ' of follow' : tv < 0 ? n(tv) + ' of draw' : 'center ball') + (tk ? ', ' + n(tk) + ' ' + (tk > 0 ? 'right' : 'left') : '');
+}
+// the cue ball's state when it reaches the object ball (stun, rolling, still drawing, part follow), from the tip, the speed
+// and the distance: it slides until its spin matches its speed (Dr. Dave, BD Jan 2004, the 90° rule for stun; Apr 2004, the
+// 30° rule for a rolling ball)
+function coachContact(st, dl) {
+  const g = 386.09, mu = (A.P && A.P.muS) || 0.2, v = (st.mph || 3) * 17.6, b = st.tip || 0, slip0 = v * (1 - 2.5 * b); // the bottom's speed over the cloth
+  const tRoll = Math.abs(slip0) / (3.5 * mu * g), dRoll = v * tRoll - 0.5 * mu * g * tRoll * tRoll;
+  if (dl >= dRoll) return 'roll';
+  // at the hit: the cloth has slowed the ball and worked on the spin for the time it took to get there
+  const t = (v - Math.sqrt(Math.max(0, v * v - 2 * mu * g * dl))) / (mu * g), vc = v - mu * g * t, sc = slip0 - Math.sign(slip0) * 3.5 * mu * g * t, w = (vc - sc) / vc; // w: spin as a share of natural roll
+  return w > 0.75 ? 'roll' : w > 0.2 ? 'part' : w > -0.2 ? 'stun' : 'draw';
+}
+function coachWhy(pa, st, n) {
+  if (!pa || !pa.why || pa.shot === 'safety') return '';
+  const D = A.P.L / 8, q = x => { const k = Math.round(x / D * 2) / 2; return k <= 0.25 ? 'a few inches' : (k === 0.5 ? 'half a diamond' : (k % 1 ? Math.floor(k) + '½' : k) + ' diamond' + (k > 1 ? 's' : '')); };
+  const cb = (CO.balls && CO.balls.find(b => b.n === 0)) || (CO.plan && CO.plan.inHand && CO.plan.spot ? { x: CO.plan.spot[0], y: CO.plan.spot[1] } : null), dl = cb && pa.ghost ? Math.hypot(pa.ghost[0] - cb.x, pa.ghost[1] - cb.y) : 30, k = coachContact(st, dl);
+  const line = { stun: 'Stun: it leaves along the stun line', roll: 'Rolling: it leaves along the roll line', part: 'Part follow: between the stun and roll lines', draw: 'Draw: it pulls back off the stun line' }[k];
+  const nx = CO.plan && CO.plan.B ? CO.plan.B.n : null, rails = pa.why.rails ? ', ' + pa.why.rails + ' cushion' + (pa.why.rails > 1 ? 's' : '') : '';
+  return line + rails + ', ' + q(pa.why.travel) + (nx != null && !pa.noShape ? (pa.why.crosses ? ', across the ' + nx + "'s line" : ', into the line for the ' + nx) : '');
 }
 function coachStroke(c, F, st, n, pa) {
-  const R = 24, x = F.x + 20 + R, y = F.y + F.h - 30 - R - 40, w = 2 * R + 24 + 200, h = 2 * R + 80;
-  c.fillStyle = 'rgba(11,16,20,.6)'; c.beginPath(); c.roundRect ? c.roundRect(x - R - 12, y - R - 12, w, h, 12) : c.rect(x - R - 12, y - R - 12, w, h); c.fill();
+  const R = 24, x = F.x + 20 + R, y = F.y + F.h - 30 - R - 40, w = 2 * R + 24 + 290, h = 2 * R + 80;
+  c.fillStyle = 'rgba(11,16,20,.66)'; c.beginPath(); c.roundRect ? c.roundRect(x - R - 12, y - R - 12, w, h, 12) : c.rect(x - R - 12, y - R - 12, w, h); c.fill();
   c.fillStyle = 'rgba(244,241,232,.95)'; c.beginPath(); c.arc(x, y, R, 0, Math.PI * 2); c.fill();
+  // (a faint ring each tip out from the middle, three tips being half the ball's radius, so "2 tips" can be read off the ball)
   c.strokeStyle = 'rgba(11,16,20,.25)'; c.lineWidth = 1; c.beginPath(); c.moveTo(x - R, y); c.lineTo(x + R, y); c.moveTo(x, y - R); c.lineTo(x, y + R); c.stroke();
-  const tx = x + (st.side || 0) * R, ty = y - st.tip * R; c.fillStyle = '#d03a2f'; c.beginPath(); c.arc(tx, ty, 4.5, 0, Math.PI * 2); c.fill(); c.strokeStyle = 'rgba(11,16,20,.6)'; c.lineWidth = 1; c.stroke();
+  for (let k = 1; k <= 3; k++) { c.beginPath(); c.arc(x, y, k * R / 6, 0, Math.PI * 2); c.strokeStyle = 'rgba(11,16,20,.12)'; c.stroke(); }
+  const tv = st.tipsV != null ? st.tipsV : Math.round((st.tip || 0) / 0.17), tk = st.tips || 0;
+  const tx = x + tk * R / 6, ty = y - tv * R / 6; c.fillStyle = '#d03a2f'; c.beginPath(); c.arc(tx, ty, 4.5, 0, Math.PI * 2); c.fill(); c.strokeStyle = 'rgba(11,16,20,.6)'; c.lineWidth = 1; c.stroke();
   const shot = pa && pa.shot || 'pot', what = { pot: 'Pot the ' + n, bank: 'Bank the ' + n, kick: 'Kick at the ' + n + ' (1 rail)', kick2: 'Kick at the ' + n + ' (2 rails)', safety: 'Safety on the ' + n }[shot] || 'The ' + n;
-  const tk = st.tips != null ? st.tips : st.side > 0.05 ? 1 : st.side < -0.05 ? -1 : 0, tip = ({ follow: 'follow', stun: 'stun', draw: 'draw', center: 'center ball' }[st.kind] || st.kind) + (tk ? ', ' + Math.abs(tk) + ' tip' + (Math.abs(tk) > 1 ? 's' : '') + ' ' + (tk > 0 ? 'right' : 'left') : '');
   const pw = powerWord(st), pow = pw + (ptScale() ? ' (yours)' : '');
   const X = x + R + 10; c.textAlign = 'left'; c.textBaseline = 'middle';
-  c.font = '600 13px system-ui, -apple-system, sans-serif'; c.fillStyle = 'rgba(244,241,232,.97)'; c.fillText(what, X, y - 16);
-  c.font = '500 11px system-ui, -apple-system, sans-serif'; c.fillStyle = 'rgba(244,241,232,.85)'; c.fillText(tip + ' · ' + pow, X, y + 1);
-  const pct = v => Math.round((v || 0) * 100) + '%';
-  const odds = shot === 'safety' ? 'Hit it right ' + pct(pa.legal) + ' · leaves them ' + pct(pa.opp) : 'Make ' + pct(pa && pa.make) + (pa && pa.noShape ? '' : ' · next shot ' + pct(pa && pa.next));
-  const good = shot === 'safety' ? (pa.legal || 0) * (1 - (pa.opp || 0)) : (pa && pa.make || 0) * (pa && pa.noShape ? 1 : pa && pa.next || 0);
-  c.fillStyle = good >= 0.8 ? '#7ee2a0' : good >= 0.6 ? '#f1c40f' : good >= 0.5 ? '#ff8a7a' : 'rgba(244,241,232,.75)'; c.font = '600 12px system-ui, -apple-system, sans-serif'; c.fillText(odds, X, y + 18);
-  if (st.jacked) { c.font = '500 11px system-ui, -apple-system, sans-serif'; c.fillStyle = 'rgba(255,184,77,.95)'; c.fillText('Cue raised: a ball behind', X, y + 34); }
-  else if (st.cheat) { c.font = '500 11px system-ui, -apple-system, sans-serif'; c.fillStyle = 'rgba(126,226,160,.95)'; c.fillText('Cheat the pocket: hit it a little ' + st.cheat, X, y + 34); }
-  else if (pa && pa.tight && pa.tight.length) { c.font = '500 11px system-ui, -apple-system, sans-serif'; c.fillStyle = 'rgba(255,184,77,.95)'; c.fillText('Tight past the ' + pa.tight.join(' and the '), X, y + 34); }
-  else if (pa && shot !== 'safety' && !pa.noShape && (pa.next || 0) < 0.6) { c.font = '500 11px system-ui, -apple-system, sans-serif'; c.fillStyle = 'rgba(255,184,77,.95)'; c.fillText('No stroke reaches the zone from here', X, y + 34); }
-  else if (pa && pa.alt) { c.font = '500 11px system-ui, -apple-system, sans-serif'; c.fillStyle = 'rgba(244,241,232,.65)'; c.fillText('Also: ' + ({ pot: 'pot', bank: 'bank', kick: 'kick', kick2: '2-rail kick', safety: 'safety' }[pa.alt.kind] || pa.alt.kind) + (pa.alt.kind === 'safety' ? '' : ' ' + pct(pa.alt.make)), X, y + 34); }
+  c.font = '600 13px system-ui, -apple-system, sans-serif'; c.fillStyle = 'rgba(244,241,232,.97)'; c.fillText(what + (st.jacked ? ' · cue raised, a ball behind' : ''), X, y - 18);
+  c.font = '600 12px system-ui, -apple-system, sans-serif'; c.fillStyle = '#ffd27a'; c.fillText(coachTipWords(st) + ' · ' + pow, X, y - 1);
+  const why = coachWhy(pa, st, n); c.font = '500 11px system-ui, -apple-system, sans-serif'; c.fillStyle = 'rgba(244,241,232,.85)'; if (why) c.fillText(why, X, y + 15);
+  const mk = pa && pa.make != null ? pa.make : null, how = shot === 'safety' ? 'Leave them nothing easy' : mk == null ? '' : (mk >= 0.85 ? 'An easy pot' : mk >= 0.6 ? 'A fair pot' : 'A hard pot') + (pa.noShape ? '' : (pa.next || 0) >= 0.6 ? '' : ' · the zone is hard to reach from here');
+  const note = st.cheat ? ' · cheat the pocket: hit it a little ' + st.cheat : pa && pa.tight && pa.tight.length ? ' · tight past the ' + pa.tight.join(' and the ') : '';
+  c.fillStyle = 'rgba(244,241,232,.65)'; c.fillText(how + note, X, y + 31);
   const lv = st.speed ? st.power : [1, 3, 5][PT_LEVELS.indexOf(pw)] || 3; for (let i = 0; i < 6; i++) { c.fillStyle = i < lv ? 'rgba(89,214,232,.95)' : 'rgba(244,241,232,.18)'; c.fillRect(x - R + i * 8.4, y + R + 8, 6.6, 6); }
-  // the zone's colours, for reading it (V3.25: the line ideal, green the right side, yellow workable)
+  // the zone's colours and the lines, for reading them
   const ly = y + R + 30; let lx = x - R; c.font = '500 10px system-ui, -apple-system, sans-serif';
-  for (const [col, t] of [['rgba(244,241,232,.95)', 'line: ideal'], ['rgba(46,204,113,.95)', 'right side'], ['rgba(241,196,15,.95)', 'workable']]) { c.fillStyle = col; c.fillRect(lx, ly - 4, 9, 9); c.fillStyle = 'rgba(244,241,232,.8)'; c.fillText(t, lx + 12, ly + 1); lx += 12 + c.measureText(t).width + 10; }
+  for (const [col, t] of [['rgba(244,241,232,.95)', 'ideal line'], ['rgba(46,204,113,.95)', 'right side'], ['rgba(241,196,15,.95)', 'workable'], ['rgba(140,200,255,.95)', 'stun / roll lines'], ['rgba(244,241,232,.6)', 'where it ends up']]) { c.fillStyle = col; c.fillRect(lx, ly - 4, 9, 9); c.fillStyle = 'rgba(244,241,232,.8)'; c.fillText(t, lx + 12, ly + 1); lx += 12 + c.measureText(t).width + 10; }
 }
 // ---------- the stroke tests (V3.11 power; V3.14 soft, medium, hard; V3.15 spin and draw/follow) ----------
 // From the Menu in the Coaching test, the cue ball (and for the draw test one object ball) on the player's own table:
@@ -1912,6 +1970,25 @@ function ptScale() { try { const d = JSON.parse(localStorage.getItem(PT_KEY) || 
 function stStore() { try { return JSON.parse(localStorage.getItem(ST_KEY) || 'null') || {}; } catch (e) { return {}; } }
 function stSave(k, v) { const d = stStore(); d[k] = v; try { localStorage.setItem(ST_KEY, JSON.stringify(d)); } catch (e) { } }
 // the planner's options from the tests done so far
+// V3.29 (owner, Dec 27: the plan's path "not even close"): how the player really hits each planned stroke, from the strokes
+// read back with sure speed and tip (fitStroke): the speed against the plan's, the follow or draw against the plan's, the
+// last 40 kept on the phone. The plan then uses the player's real stroke: the median ratio, pulled toward 1 while there
+// are few (n/(n+4)), only from 3 reads on. Nov 17 22:50: most strokes 1.1-1.4 times the plan's speed.
+const CAL_KEY = KEY + '.coachcal';
+function coachCal() { try { const a = JSON.parse(localStorage.getItem(CAL_KEY) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+function coachCalAdd(rec, f) {
+  const st = rec && rec.c && rec.c.stroke; if (!f || !f.sure || !st || !(rec.plan.v > 0) || !(f.v > 0)) return;
+  const sg = st.sg > 0 ? st.sg : 1, tg = st.tg > 0 ? st.tg : 1, e = { t: Date.now(), v: +(f.v / (rec.plan.v / sg)).toFixed(3) };
+  if (Math.abs(rec.plan.b || 0) >= 0.1 && f.b != null) e.b = +(f.b / ((rec.plan.b || 0) / tg)).toFixed(3);
+  const a = coachCal(); a.push(e); while (a.length > 40) a.shift(); try { localStorage.setItem(CAL_KEY, JSON.stringify(a)); } catch (x) { }
+  dbg('coach_cal', Object.assign({ n: rec.n }, e, coachGains()));
+}
+function coachGains() {
+  const a = coachCal(), med = xs => { const q = xs.slice().sort((x, y) => x - y), m = q.length >> 1; return q.length % 2 ? q[m] : (q[m - 1] + q[m]) / 2; };
+  const g = xs => xs.length < 3 ? 1 : 1 + (Math.min(1.6, Math.max(0.6, med(xs))) - 1) * xs.length / (xs.length + 4);
+  const vs = a.map(e => e.v).filter(v => v > 0.3 && v < 3), bs = a.map(e => e.b).filter(v => v != null && v > -0.5 && v < 2.5);
+  return { speedGain: +g(vs).toFixed(3), tipGain: +g(bs).toFixed(3), nV: vs.length, nB: bs.length };
+}
 function coachOpts() {
   const o = {}, ps = ptScale(), st = stStore(); if (ps) o.speeds = [ps.soft, ps.medium, ps.hard];
   // (V3.16: the cushion's grip and the tip from all the spin test's rolls together; a test kept before V3.16 is fitted once)
@@ -1921,6 +1998,7 @@ function coachOpts() {
   // (V3.17, owner Nov 10: the coaching is billiard theory one level up, not the player's own game: the draw test no longer
   // bounds the plan's draw and follow, it is kept for the review; the plan is made for the player's Fargo plus 100)
   o.level = Math.min(800, fargo() + 100);
+  const cg = coachGains(); o.speedGain = cg.speedGain; o.tipGain = cg.tipGain;
   return o;
 }
 const FG_KEY = KEY + '.fargo';
