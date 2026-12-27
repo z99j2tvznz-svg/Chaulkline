@@ -2,7 +2,7 @@
 // Watch: find the table, then every look runs the ball finder on the table strip, maps the balls to table inches and
 // hands them to the tracker (src/track.js), which keeps each ball's name and calls the shots. The screen shows what the
 // tracker knows; a tap on a ball renames it. Everything is written to the debug log for Save debug.
-const VERSION = 'V4.1.0';
+const VERSION = 'V4.2.0';
 const $ = s => document.querySelector(s);
 const KEY = 'chalkline.v3', BASE = new URL('./', location.href).href;
 const BALLCOL = ['#f4f1e8', '#e8c11d', '#2a52c9', '#d03a2f', '#6a3fa0', '#e8782a', '#1f8a4c', '#8c2433', '#16181b', '#e8c11d', '#2a52c9', '#d03a2f', '#6a3fa0', '#e8782a', '#1f8a4c', '#8c2433'];
@@ -342,7 +342,7 @@ async function start(mode) {
   crumb('table'); wakeLock(); requestAnimationFrame(drawLoop); findTable();
 }
 function goHome() {
-  $('#drillTag').hidden = true; A.live = false; A.phase = 'home'; dbgPersist(); if (A.sess) logStore(); endSession(); endCrumb();
+  topPage(false); $('#drillTag').hidden = true; A.live = false; A.phase = 'home'; dbgPersist(); if (A.sess) logStore(); endSession(); endCrumb();
   if (A.stream) A.stream.getTracks().forEach(t => { try { t.stop(); } catch (e) { } }); A.stream = null;
   try { if (wl) wl.release(); } catch (e) { } wl = null;
   $('#cam').hidden = true; $('#home').hidden = false; hideCard(); renderHome();
@@ -354,7 +354,7 @@ function rackOpen() { if (A.sess) A.sess.rackOpen = true; }
 // saved with the phone put down and the camera no longer watching (turning the phone upright to save used to count as a
 // shot and send the app looking for the table again)
 function endRun() {
-  $('#drillTag').hidden = true;
+  topPage(false); $('#drillTag').hidden = true;
   if (A.tk) { A.tk.finish(); flushShots(); }
   dbg('end_session', { shots: A.tk ? A.tk.S.shots.length : 0 });
   A.live = false; A.phase = 'done'; dbgPersist(); logStore(); endSession(); endCrumb();
@@ -386,6 +386,21 @@ async function findTable() {
   dbg('table_find', best ? { conf: r2(best.conf), corners: best.corners, sides: best.sides, tips: best.tips, quad: best.quad.map(p => [r1(p[0] / best.k), r1(p[1] / best.k)]), pic: fn, wh: [A.W, A.H] } : { conf: 0, pic: fn, wh: [A.W, A.H] });
   if (best && best.quad) { const q = best.quad.map(p => [p[0] / best.k, p[1] / best.k]); A.cand = { quad: q, rot: tableRot(q, best.rot), conf: best.conf, tips: best.tips }; }
   else A.cand = null;
+  // V4.2 (owner Dec 27 21:00: "we're not telling it, hey, that looks good anymore", but only if nothing that works gets
+  // worse): a sure find (all four corners and both side pockets) is looked for again a second later; if the two agree within
+  // 6 px the phone has stopped moving and the table goes on by itself, as long as the rail diamonds then confirm it (see
+  // acceptTable). In 40 sessions since Nov 1 every outline the owner accepted would have passed and the one wrong one (Nov 2
+  // 20:27, 7 diamonds, 14.8 px off) would not. Anything less sure shows the card as before. Not in a table check (its spots
+  // are chosen by the player).
+  const c = A.cand;
+  if (c && A.mode !== 'tablecheck' && best.conf >= 0.99 && best.corners === 4 && best.sides === 2) {
+    setStatus('Table found · holding still…'); await sleep(1000);
+    if (!A.live || A.phase !== 'find') return;
+    let again = null; if (grab()) { const { img, k } = smallImg(), r = autoCalibrate(img, A.ft); if (r.quad && r.conf >= 0.99) again = r.quad.map(p => [p[0] / k, p[1] / k]); }
+    const d = again ? Math.max(...again.map((p, i) => Math.hypot(p[0] - c.quad[i][0], p[1] - c.quad[i][1]))) : null;
+    dbg('table_auto', { agree: d != null ? r1(d) : null });
+    if (d != null && d <= 6) { c.quad = again; c.auto = true; A.phase = 'verify'; acceptTable(); return; }
+  }
   showVerify();
 }
 function showVerify() {
@@ -470,6 +485,9 @@ function diamondFit() {
 async function acceptTable() {
   const my = A.acceptN = (A.acceptN || 0) + 1; // (the table found again while the finder starts: only the latest goes on)
   const c = A.cand; A.quad = c.quad; A.rot = c.rot; if (!c.manual) diamondFit(); else { A.dia = null; A.diaFit = null; }
+  if (c.auto) { const d = A.diaFit && A.diaFit.d, med = d && d.n ? (e => e[e.length >> 1])(d.found.map(f => Math.hypot(f.px - f.ex, f.py - f.ey)).sort((a, b) => a - b)) : 99;
+    const ok = d && d.n >= 14 && med <= 3.2; dbg('table_auto_check', { n: d ? d.n : 0, off: r1(med), ok });
+    c.auto = false; if (!ok) { showVerify(); return; } toast('Table found'); }
   A.ballZ = ballZ(); A.edge = edgeIn(c.manual); dbg('ball_z', { z: r2(A.ballZ), dia: A.diaFit && A.diaFit.d ? A.diaFit.d.z : null, edge: A.edge });
   const { L, Wd } = tableDims(A.ft);
   A.cam = tableCam(A.quad, A.rot, A.W, A.H, A.edge);
@@ -836,7 +854,7 @@ function steadyRef() {
       const f = feat(x.getImageData(cx - hd, cy - hd, 2 * hd, 2 * hd).data, 4 * hd * hd, true); let m = 0; for (const v of f) m += v; m /= f.length; let sd = 0; for (const v of f) sd += (v - m) ** 2; sd = Math.sqrt(sd / f.length);
       if (sd > 20) ref.push({ cx, cy, f, m, sd, h: hd, lum: true });
     }
-    STEADY.ref = ref; STEADY.quad0 = A.quad.map(p => p.slice()); STEADY.n = 0; STEADY.last = null;
+    STEADY.ref = ref; STEADY.quad0 = A.quad.map(p => p.slice()); STEADY.n = 0; STEADY.last = null; STEADY.lost = false; STEADY.missT = 0;
     dbg('steady_ref', { patches: ref.filter(Boolean).length, diamonds: ref.filter(r => r && r.lum).length });
   } catch (e) { STEADY.ref = null; dbg('error', { m: 'steady ref ' + String(e).slice(0, 80) }); }
 }
@@ -858,6 +876,14 @@ function steady() {
     for (let dy = Math.max(0, by - 1); dy <= Math.min(2 * S, by + 1); dy++) for (let dx = Math.max(0, bx - 1); dx <= Math.min(2 * S, bx + 1); dx++) { const c = ncc(r.f, r.m, r.sd, g, gw, dx, dy, h); if (c > best) { best = c; bx = dx; by = dy; } }
     if (best >= 0.8) found.push({ i, x: r.cx * 2, y: r.cy * 2, dx: (bx - S) * 2, dy: (by - S) * 2, c: best });
   });
+  // V4.2 (owner Dec 27 21:00: small moves followed, and "if it comes out of that area, say ... reset the camera"): the outline
+  // already follows a sway of up to 30 px either way (Dec 27 20:52: 4 to 9 px, by itself). When for 4 s on end, with the
+  // table still, fewer than 3 of the pockets and diamonds can be found near where they were, the phone has moved further
+  // than that: the status says so. Only words: the outline and the tracking are left as they were. (A player in front
+  // hides some of them, not the far rail as well.)
+  const still = (!A.tk || A.tk.S.phase !== 'shot') && R.filter(Boolean).length >= 8, nowS = performance.now();
+  if (found.length < 3 && still) { if (!STEADY.missT) STEADY.missT = nowS; if (!STEADY.lost && nowS - STEADY.missT > 4000) { STEADY.lost = true; dbg('steady_lost', { found: found.length, of: R.filter(Boolean).length }); } }
+  else if (found.length >= 3) { STEADY.missT = 0; if (STEADY.lost) { STEADY.lost = false; dbg('steady_back', { found: found.length }); } }
   if (found.length < 3) return;
   // the move most of them agree on (median), then only the ones near it; a plain shift is what a sway on a tripod does
   const med = a => { const b = a.slice().sort((p, q) => p - q); return b[b.length >> 1]; };
@@ -885,6 +911,7 @@ function statusRun() {
   const ms = A.timing.length ? Math.round(A.timing.reduce((a, x) => a + x, 0) / A.timing.length) : 0;
   const head = tk.S.phase === 'shot' ? 'Shot ' + tk.S.shot.n + ' · rolling…' : tk.S.phase === 'hands' ? 'Hands on the table…' : b.length ? 'Ready · ' + b.length + ' ball' + (b.length === 1 ? '' : 's') : 'Put the balls on the table';
   const sub = [sure ? sure + ' named' : '', uns ? uns + ' unsure' : '', none ? none + ' not named yet' : '', hid ? hid + ' hidden' : '', ms ? ms + ' ms a look' + (DET.ep === 'webgpu' ? ' (graphics chip)' : ' (' + DET.threads() + ' core' + (DET.threads() > 1 ? 's' : '') + ')') : ''].filter(Boolean).join(' · ');
+  if (STEADY.lost) { setStatus('The phone moved too far to follow', 'Set it back, or Menu, then Find the table again'); return; }
   setStatus(head, sub + (none && tk.S.phase !== 'shot' ? ' · tap a ball to name it' : ''));
 }
 
@@ -1657,8 +1684,9 @@ function drawLoop() {
   // the rings never showed)
   if ((A.phase === 'run' || A.phase === 'load') && A.cam) { drawDrill(c, S2); drawBU(c, S2); drawTC(c, S2); }
   if (A.pathClearAt && performance.now() > A.pathClearAt) { PATH.clear(); A.pathClearAt = null; }
-  if (A.phase !== 'run' || !A.tk || !A.cam) return;
-  if (A.mode === 'coach' && A.view === 'top' && !A.stest) { drawTop(c, F); return; }
+  if (A.phase !== 'run' || !A.tk || !A.cam) { topPage(false); return; }
+  const topNow = A.mode === 'coach' && A.view === 'top' && !A.stest; topPage(topNow);
+  if (topNow) { drawTop(c, F); return; }
   if (A.mode === 'coach') drawCoach(c, S2, F);
   drawBalls(c, S2, F);
 }
@@ -1668,18 +1696,33 @@ function drawLoop() {
 // and over it the same plan, lines and trails as on the camera picture. The ball finder keeps watching the camera behind it.
 // The near rail is at the bottom and the ends are as the camera sees them, so the drawing turns the way the player looks.
 function topCamFor(F) {
-  // (the status line takes the top 62 px; the stroke box goes in a column right of the table when the screen is wide, else
-  // under it)
-  const P = A.P, B = 5.5, m = 10, top = 62, side = F.w > F.h, colW = side ? 280 : 0, room = side ? 0 : 150;
-  const s = Math.min((F.w - 2 * m - colW) / (P.L + 2 * B), (F.h - top - room - m) / (P.W + 2 * B));
-  const w = (P.L + 2 * B) * s, h = (P.W + 2 * B) * s, ox = (side ? m : (F.w - w) / 2) + B * s, oy = top + Math.max(0, (F.h - top - room - m - h) / 2) + B * s;
-  A.topBox = side ? { x: m + w + 14, y: top + 8, w: F.w - (m + w + 14) - m } : { x: m, y: top + h + 12, w: F.w - 2 * m };
+  // V4.2 (owner Dec 27 21:00: "I would prioritize the table before the text"): on a wide screen the table takes the whole
+  // height and the left of the screen; the status, the stroke and the buttons share a narrow column at the right (at least
+  // 150 px, at most a fifth of the screen). Upright, the table across the top under a slim status, the words under it.
+  const P = A.P, B = 4, m = 6, side = F.w > F.h, colW = side ? Math.max(150, Math.min(230, F.w * 0.2)) : 0, top = side ? m : 46, room = side ? 0 : 170;
+  const s = Math.min((F.w - 2 * m - colW - 10) / (P.L + 2 * B), (F.h - top - room - m) / (P.W + 2 * B));
+  const w = (P.L + 2 * B) * s, h = (P.W + 2 * B) * s, ox = (side ? m : (F.w - w) / 2) + B * s, oy = top + Math.max(0, side ? (F.h - top - m - h) / 2 : 0) + B * s;
+  const cx = side ? m + w + 10 : m, cw = side ? F.w - cx - m : F.w - 2 * m;
+  A.topLay = { side, x: cx, w: cw, y: side ? m : top + h + 8 };
   const fx = A.cam.proj(P.L, P.W / 2, 0)[0] < A.cam.proj(0, P.W / 2, 0)[0], nearY0 = A.cam.proj(P.L / 2, 0, 0)[1] > A.cam.proj(P.L / 2, P.W, 0)[1];
-  const X = x => ox + (fx ? P.L - x : x) * s, Y = y => oy + (nearY0 ? P.W - y : y) * s;
-  return { ok: true, s, ox, oy, B, w, h, proj: (x, y) => [X(x), Y(y)], ballRad: (x, y, z, r) => r * s, flipX: fx, nearY0 };
+  const X = x => ox + (fx ? P.L - x : x) * s, Y = y => oy + (nearY0 ? P.W - y : y) * s, cam = A.cam;
+  // (V4.2: the camera's unproj stays the real one: the tracker's moving balls are turned into table inches with it while the
+  // balls are drawn. V4.1 had none here, so every look with a ball rolling threw and the balls were not drawn: the flashing
+  // and the mess the owner saw on Dec 27 20:52, 448 errors)
+  return { ok: true, s, ox, oy, B, w, h, proj: (x, y) => [X(x), Y(y)], ballRad: (x, y, z, r) => r * s, unproj: (...a) => cam.unproj(...a), flipX: fx, nearY0 };
+}
+// the page around the top view: the status, buttons and words move into the column (CSS #cam.topv), placed from topLay
+function topPage(on) {
+  const cam = $('#cam'), L = A.topLay, was = cam.classList.contains('topv');
+  if (!on) { if (was) { cam.classList.remove('topv', 'side'); document.body.classList.remove('topv'); } return; }
+  if (!was) { cam.classList.add('topv'); document.body.classList.add('topv'); }
+  cam.classList.toggle('side', !!(L && L.side));
+  if (L) { const st = document.documentElement.style, k = L.x + 'px,' + L.w + 'px,' + L.y; if (A.topLayK !== k) { A.topLayK = k; st.setProperty('--colx', L.x + 'px'); st.setProperty('--colw', L.w + 'px'); st.setProperty('--coly', L.y + 'px'); } }
 }
 function drawTop(c, F) {
-  const P = A.P, T = topCamFor(F), s = T.s, col = A.topCol || { felt: [40, 150, 200], rail: [70, 45, 30] }, rgb = (a, k = 1) => 'rgb(' + a.map(v => Math.max(0, Math.min(255, Math.round(v * k)))).join(',') + ')';
+  const P = A.P, T = topCamFor(F), s = T.s, L = A.topLay, tr = $('#top').getBoundingClientRect(), orc = ov.getBoundingClientRect();
+  A.topBox = L.side ? { x: L.x, y: Math.max(L.y, tr.bottom - orc.top + 8), w: L.w } : { x: L.x, y: L.y, w: L.w };
+  const col = A.topCol || { felt: [40, 150, 200], rail: [70, 45, 30] }, rgb = (a, k = 1) => 'rgb(' + a.map(v => Math.max(0, Math.min(255, Math.round(v * k)))).join(',') + ')';
   c.fillStyle = '#0b1014'; c.fillRect(0, 0, F.w, F.h);
   const x0 = T.ox - T.B * s, y0 = T.oy - T.B * s;
   // the rail: its colour, a little lighter at the top edge, with a soft shadow under the table
@@ -1702,21 +1745,21 @@ function drawTop(c, F) {
 }
 // the stroke in the top view: the ball and the lines under it, in a column beside the table (wrapped to its width)
 function coachStrokeCol(c, Bx, st, n, pa) {
-  const R = 40, shot = pa && pa.shot || 'pot', what = { pot: 'Pot the ' + n, bank: 'Bank the ' + n, kick: 'Kick at the ' + n, kick2: 'Kick at the ' + n + ', 2 rails', safety: 'Safety on the ' + n }[shot] || 'The ' + n;
+  const R = 24, shot = pa && pa.shot || 'pot', what = { pot: 'Pot the ' + n, bank: 'Bank the ' + n, kick: 'Kick at the ' + n, kick2: 'Kick at the ' + n + ', 2 rails', safety: 'Safety on the ' + n }[shot] || 'The ' + n;
   const why = coachWhy(pa, st, n), note = st.jacked ? 'cue raised, a ball behind' : st.cheat ? 'cheat the pocket: hit it a little ' + st.cheat : pa && pa.tight && pa.tight.length ? 'tight past the ' + pa.tight.join(' and the ') : bzGet() ? '' : 'table not checked: run Table check';
-  const lines = [[what, '700 17px', 'rgba(244,241,232,.97)'], [coachTipWords(st), '700 17px', '#ffd27a'], [powerWord(st), '700 17px', '#ffd27a'], [why, '500 13px', 'rgba(244,241,232,.85)'], [note, '500 12px', 'rgba(255,210,122,.8)']].filter(l => l[0]);
-  const wrap = (t, font) => { c.font = font + ' system-ui, -apple-system, sans-serif'; const out = []; let cur = ''; for (const wd of t.split(' ')) { const tr = cur ? cur + ' ' + wd : wd; if (c.measureText(tr).width > Bx.w - 24 && cur) { out.push(cur); cur = wd; } else cur = tr; } if (cur) out.push(cur); return out; };
+  const lines = [[what, '700 14px', 'rgba(244,241,232,.97)'], [coachTipWords(st), '700 14px', '#ffd27a'], [powerWord(st), '700 14px', '#ffd27a'], [why, '500 11px', 'rgba(244,241,232,.8)'], [note, '500 11px', 'rgba(255,210,122,.75)']].filter(l => l[0]);
+  const wrap = (t, font) => { c.font = font + ' system-ui, -apple-system, sans-serif'; const out = []; let cur = ''; for (const wd of t.split(' ')) { const tr = cur ? cur + ' ' + wd : wd; if (c.measureText(tr).width > Bx.w - 16 && cur) { out.push(cur); cur = wd; } else cur = tr; } if (cur) out.push(cur); return out; };
   const rows = []; for (const [t, f, col] of lines) for (const r of wrap(t, f)) rows.push([r, f, col, parseInt(f.split(' ')[1])]);
-  const h = 2 * R + 28 + rows.reduce((a, r) => a + r[3] + 6, 0);
+  const h = 2 * R + 20 + rows.reduce((a, r) => a + r[3] + 4, 0);
   c.fillStyle = 'rgba(255,255,255,.04)'; c.beginPath(); c.roundRect ? c.roundRect(Bx.x, Bx.y, Bx.w, h, 14) : c.rect(Bx.x, Bx.y, Bx.w, h); c.fill();
-  const x = Bx.x + 12 + R, y = Bx.y + 12 + R;
+  const x = Bx.x + 8 + R, y = Bx.y + 8 + R;
   c.fillStyle = 'rgba(244,241,232,.95)'; c.beginPath(); c.arc(x, y, R, 0, Math.PI * 2); c.fill();
   c.strokeStyle = 'rgba(11,16,20,.25)'; c.lineWidth = 1; c.beginPath(); c.moveTo(x - R, y); c.lineTo(x + R, y); c.moveTo(x, y - R); c.lineTo(x, y + R); c.stroke();
   for (let k = 1; k <= 3; k++) { c.beginPath(); c.arc(x, y, k * R / 6, 0, Math.PI * 2); c.setLineDash(k === 3 ? [3, 3] : []); c.strokeStyle = k === 3 ? 'rgba(208,58,47,.45)' : 'rgba(11,16,20,.2)'; c.stroke(); c.setLineDash([]); }
   const tv = st.tipsV != null ? st.tipsV : Math.round((st.tip || 0) / 0.17), tk = st.tips || 0;
   c.fillStyle = 'rgba(40,90,200,.85)'; c.beginPath(); c.arc(x + tk * R / 6, y - tv * R / 6, Math.max(4, R * 0.15), 0, Math.PI * 2); c.fill(); c.strokeStyle = 'rgba(11,16,20,.6)'; c.stroke();
-  let ty = Bx.y + 2 * R + 30; c.textAlign = 'left'; c.textBaseline = 'top';
-  for (const [t, f, col, px] of rows) { c.font = f + ' system-ui, -apple-system, sans-serif'; c.fillStyle = col; c.fillText(t, Bx.x + 12, ty); ty += px + 6; }
+  let ty = Bx.y + 2 * R + 16; c.textAlign = 'left'; c.textBaseline = 'top';
+  for (const [t, f, col, px] of rows) { c.font = f + ' system-ui, -apple-system, sans-serif'; c.fillStyle = col; c.fillText(t, Bx.x + 8, ty); ty += px + 4; }
 }
 // the balls in the top view: each in its colour, a banded ball white with its colour round the middle, lit from above
 function topBalls(c, items) {
@@ -2027,6 +2070,14 @@ function drawCoach1(c, S2, F) {
   c.restore();
 }
 function coachNoShot(c, F, ns) {
+  if (A.topOn && A.topBox) { // (V4.2: in the top view, in the column beside the table, not on it)
+    const Bx = A.topBox, lines = [['No clean pot on the ' + ns.n, '700 14px', 'rgba(255,184,77,.95)'], [(ns.why === 'blocked' ? 'Every pocket is blocked' : 'Blocked or too thin') + ': play it safe', '500 11px', 'rgba(244,241,232,.85)']];
+    let ty = Bx.y + 4; c.textAlign = 'left'; c.textBaseline = 'top';
+    for (const [t, f, col] of lines) { c.font = f + ' system-ui, -apple-system, sans-serif'; c.fillStyle = col; let cur = ''; const px = parseInt(f.split(' ')[1]);
+      for (const wd of t.split(' ')) { const tr = cur ? cur + ' ' + wd : wd; if (c.measureText(tr).width > Bx.w - 16 && cur) { c.fillText(cur, Bx.x + 8, ty); ty += px + 4; cur = wd; } else cur = tr; }
+      if (cur) { c.fillText(cur, Bx.x + 8, ty); ty += px + 6; } }
+    return;
+  }
   const x = F.x + 20, y = F.y + F.h - 30 - 70; c.fillStyle = 'rgba(11,16,20,.6)'; c.beginPath(); c.roundRect ? c.roundRect(x, y, 300, 58, 12) : c.rect(x, y, 300, 58); c.fill();
   c.font = '600 13px system-ui, -apple-system, sans-serif'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillStyle = 'rgba(255,184,77,.95)'; c.fillText('No clean pot on the ' + ns.n, x + 14, y + 19);
   c.font = '500 11px system-ui, -apple-system, sans-serif'; c.fillStyle = 'rgba(244,241,232,.85)'; c.fillText((ns.why === 'blocked' ? 'Every pocket is blocked' : 'Blocked or too thin') + ': no stroke found, play it safe', x + 14, y + 40);
@@ -2403,6 +2454,7 @@ $('#card').addEventListener('click', e => {
   const a = b.dataset.act;
   if (a === 'accept') acceptTable(); else if (a === 'retry') refind(); else if (a === 'manual') beginManual();
   else if (a === 'undo') { if (A.man && A.man.length) A.man.pop(); if (A.man) manualCard(); }
+  else if (a === 'view') { A.view = A.view === 'top' ? 'cam' : 'top'; save(); dbg('view', { v: A.view }); hideCard(); } // (V4.2, owner Dec 27 21:00: switch during play, from the Menu)
   else if (a === 'home') goHome(); else if (a === 'close') hideCard(); else if (a === 'refind') { hideCard(); refind(); }
   else if (a === 'dbg') saveDebug(b); else if (a === 'useman') useManual();
   else if (a === 'drills') drillMenu(); else if (a === 'drill_stop') drillStop();
@@ -2413,7 +2465,7 @@ $('#card').addEventListener('click', e => {
   // full-rate close-up clips it added were for checking the measure, done on Nov 2, and its message after each shot asked
   // the player to look at the phone. A.strokeCheck stays false.)
 });
-$('#menuBtn').onclick = () => showCard('<div><b>Menu</b><p>' + (A.tk ? A.tk.S.shots.length + ' shots so far.' : '') + '</p></div><div class="row">' + (A.stest ? '<button class="btn" data-act="st_stop">Stop the ' + TESTS[A.stest.kind].name.toLowerCase() + '</button>' : '') + (A.bu ? '<button class="btn" data-act="bu_stop">Stop the BU exam</button>' : '') + (A.mode === 'tablecheck' ? '<button class="btn" data-act="tc_next">Table check: next spot</button><button class="btn" data-act="tc_done">Table check: spots so far</button>' : '') + (A.drill ? '<button class="btn" data-act="drill_stop">Stop the drill: ' + DRILL.byId(A.drill.id).name + '</button>' : '') + '<button class="btn" data-act="refind">Find the table again</button><button class="btn" data-act="dbg">Save debug</button><button class="btn" data-act="home">Home</button><button class="btn" data-act="close">Close</button></div>');
+$('#menuBtn').onclick = () => showCard('<div><b>Menu</b><p>' + (A.tk ? A.tk.S.shots.length + ' shots so far.' : '') + '</p></div><div class="row">' + (A.stest ? '<button class="btn" data-act="st_stop">Stop the ' + TESTS[A.stest.kind].name.toLowerCase() + '</button>' : '') + (A.bu ? '<button class="btn" data-act="bu_stop">Stop the BU exam</button>' : '') + (A.mode === 'tablecheck' ? '<button class="btn" data-act="tc_next">Table check: next spot</button><button class="btn" data-act="tc_done">Table check: spots so far</button>' : '') + (A.drill ? '<button class="btn" data-act="drill_stop">Stop the drill: ' + DRILL.byId(A.drill.id).name + '</button>' : '') + (A.mode === 'coach' && !A.stest ? '<button class="btn" data-act="view">' + (A.view === 'top' ? 'Show the camera picture' : 'Show the top view') + '</button>' : '') + '<button class="btn" data-act="refind">Find the table again</button><button class="btn" data-act="dbg">Save debug</button><button class="btn" data-act="home">Home</button><button class="btn" data-act="close">Close</button></div>');
 // (pressed again after the rack was done by itself, or twice: no shot since, so it is not another rack)
 $('#rackBtn').onclick = () => { if (!A.tk) return; const dup = A.tk.S.setup && A.tk.S.shots.length === A.tk.S.rackAt; A.tk.newRack(); flushShots(); PATH.clear(); rackOpen(); dbg('new_rack', dup ? { dup: true } : {}); toast('New rack. Names come once the break spreads the balls.'); };
 let toastT = 0;

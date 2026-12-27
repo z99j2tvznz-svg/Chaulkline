@@ -107,6 +107,16 @@ a.go { color: inherit; text-decoration: none; }
 #coachSay { position: fixed; left: 50%; top: 18%; transform: translateX(-50%); z-index: 31; pointer-events: none; text-align: center; padding: 14px 26px 16px; border-radius: 18px; background: rgba(11,16,20,.72); box-shadow: 0 8px 28px rgba(0,0,0,.5); max-width: 94vw; animation: saySlide .35s cubic-bezier(.2,1.3,.4,1) both; }
 #coachSay b { display: block; font: 800 clamp(28px, 8vh, 72px)/1.05 var(--f); letter-spacing: -.01em; }
 #coachSay span { display: block; margin-top: 6px; font: 600 clamp(17px, 4.6vh, 40px)/1.15 var(--f); color: #f4f1e8; }
+/* V4.2 the top view: the table first; the status, buttons and the words after a shot go in the column beside it (wide
+   screen) or under it (upright), small (owner Dec 27 21:00) */
+#cam.topv #status { font-size: 12px; padding: 5px 9px; } #cam.topv #status small { display: none; }
+#cam.topv .tb { min-height: 30px; padding: 0 9px; font-size: 12px; border-radius: 9px; }
+#cam.topv.side #top { left: var(--colx); right: 6px; top: 6px; flex-wrap: wrap; gap: 5px; }
+#cam.topv.side #bar { left: var(--colx); right: 6px; bottom: 6px; gap: 5px; }
+#cam.topv #top { top: 6px; }
+body.topv #toast { font-size: 12px; padding: 6px 10px; top: auto; bottom: 46px; left: calc(var(--colx) + var(--colw) / 2); max-width: var(--colw); }
+body.topv #coachSay { top: auto; bottom: 84px; left: calc(var(--colx) + var(--colw) / 2); max-width: var(--colw); padding: 8px 12px 10px; border-radius: 12px; }
+body.topv #coachSay b { font-size: 22px; } body.topv #coachSay span { font-size: 14px; margin-top: 3px; }
 #coachSay.ok b { color: #3ddc84; } #coachSay.mid b { color: #ffd23f; } #coachSay.out b { color: #ff9f43; } #coachSay.no b { color: #ff4d4d; }
 @keyframes saySlide { from { opacity: 0; transform: translate(-50%, -14px) scale(.96); } to { opacity: 1; transform: translate(-50%, 0) scale(1); } }
 #fx { position: fixed; left: 50%; top: 50%; width: min(48vh, 48vw); height: min(48vh, 48vw); transform: translate(-50%, -50%); z-index: 31; pointer-events: none; }
@@ -169,6 +179,14 @@ details.card > .card { margin-top: 10px; padding: 10px 0 0; background: none; bo
       <div class="lbl" style="margin:10px 0 8px">Table size</div><div class="seg" id="segFt"></div>
       <div class="lbl" style="margin:12px 0 8px">Ball finder runs on</div><div class="seg" id="segEng"></div><div class="lbl" id="engHint" style="margin-top:8px"></div>
     </details>
+    <div class="card glass"><h2>New in V4.2: the top view, table first</h2><ul>
+      <li>The top view now fills the screen with the table. The status, the stroke and the buttons are small, in a column beside it, and the words after a shot show there too, not over the table.</li>
+      <li>Fixed: in the top view the balls flashed and the screen went messy whenever a ball rolled. A drawing error, on every look with a ball moving.</li>
+      <li>Switch between the top view and the camera picture during play: Menu, then Show the top view or Show the camera picture.</li>
+      <li>When the table is found for sure and the phone is still, play starts by itself once the rail diamonds confirm the outline. If it is not sure, it asks as before.</li>
+      <li>Small moves of the phone were already followed. If the phone moves further than that, the status says so.</li>
+    </ul></div>
+    <details class="card glass"><summary><h2 style="display:inline">Earlier versions</h2></summary>
     <div class="card glass"><h2>New in V4.1: the coaching rebuilt</h2><ul>
       <li>The coach learns your touch. After each coached shot it sees how far the cue ball really went against the plan. If your "soft" keeps sending it too far, the words move: very soft, then barely touch it. If it keeps coming up short, they move the other way.</li>
       <li>After the shot, a few plain words: made or missed (hit it thinner or fuller), then way too hard, a little too hard, good speed, a little soft or way too soft, and whether you got shape. No diamonds or percentages.</li>
@@ -177,7 +195,6 @@ details.card > .card { margin-top: 10px; padding: 10px 0 0; background: none; bo
       <li>Top view: under Coach me, pick Show: Top view for a clean drawing of the table from above, in your rail and felt colours with the balls in their colours, and the plan on it. The camera keeps watching behind it.</li>
       <li>Plans come about 40% sooner.</li>
     </ul></div>
-    <details class="card glass"><summary><h2 style="display:inline">Earlier versions</h2></summary>
     <div class="card glass"><h2>New in V4.0</h2><ul>
       <li>A new home screen: you pick what you are doing here, including the drill, the BU Exam or a stroke test, and it starts by itself once the table is found. The Menu during play is only for saving the debug file, finding the table again and going home.</li>
       <li>Coach me (was Coaching test): the stroke is always spelled out in your own tips; the cue ball drawing is bigger, with a ring for each tip, and the dot is the size of a real tip's chalk mark. Three tips is as far out as a tip can go without a miscue (half way to the edge of the ball).</li>

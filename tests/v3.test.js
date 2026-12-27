@@ -23,9 +23,11 @@ async function run(rot, viewport, sway, strokeTest) {
     await page.waitForFunction(() => window.crossOriginIsolated === true && window.__v3, null, { timeout: 30000 });
     assert.strictEqual((await page.textContent('#verTag')).trim(), VERSION);
     await page.click('#goBtn');
-    await page.waitForFunction(() => window.__v3.A.phase === 'verify', null, { timeout: 60000 });
-    assert.match(await page.textContent('#card'), /Table found/);
-    await page.click('[data-act=accept]');
+    // V4.2: a sure find the phone holds still for goes on by itself once the diamonds confirm it; else the card as before
+    await page.waitForFunction(() => ['verify', 'load', 'run'].includes(window.__v3.A.phase), null, { timeout: 60000 });
+    const auto = await page.evaluate(() => window.__v3.DBG.ev.filter(e => /table_auto/.test(e.k))); console.log('auto:', JSON.stringify(auto));
+    if (await page.evaluate(() => window.__v3.A.phase === 'verify')) { assert.match(await page.textContent('#card'), /Table found|Not sure/); await page.click('[data-act=accept]'); }
+    if (!sway) assert.ok(auto.some(e => e.k === 'table_auto_check' && e.ok), 'a still phone: the table goes on by itself');
     // V3.8.4: the rail diamonds found on the still picture and the outline set on them (the photo shows most of them)
     await page.waitForFunction(() => window.__v3.DBG.ev.some(e => e.k === 'diamonds'), null, { timeout: 30000 });
     const dia = await page.evaluate(() => window.__v3.DBG.ev.find(e => e.k === 'diamonds')); console.log('diamonds:', JSON.stringify(dia));
@@ -130,7 +132,7 @@ test('V3 coaching test: the plan for the balls at rest, drawn without errors', {
     await page.click('#drillsBtn'); assert.ok(await page.isVisible('#hsheet [data-drill=cut]')); await page.click('#hsheet [data-act=bu_menu]'); assert.ok(await page.isVisible('#hsheet [data-bu=all]')); await page.click('#hsheet [data-act=close]');
     await page.click('#strokeBtn'); assert.strictEqual(await page.locator('#hsheet [data-st]').count(), 3); assert.match(await page.textContent('#hsheet'), /Not done yet/); await page.click('#hsheet [data-act=close]'); assert.ok(await page.isHidden('#hsheet'));
     await page.click('#coachBtn');
-    await page.waitForFunction(() => window.__v3.A.phase === 'verify', null, { timeout: 60000 }); await page.click('[data-act=accept]');
+    await page.waitForFunction(() => ['verify', 'load', 'run'].includes(window.__v3.A.phase), null, { timeout: 60000 }); if (await page.evaluate(() => window.__v3.A.phase === 'verify')) await page.click('[data-act=accept]');
     await page.waitForFunction(() => window.__v3.DBG.ev.some(e => e.k === 'coach_plan'), null, { timeout: 250000 });
     const r = await page.evaluate(() => { const e = window.__v3.DBG.ev.filter(e => e.k === 'coach_plan').pop(); return { e, mode: window.__v3.A.mode, err: window.__v3.DBG.ev.filter(x => x.k === 'error').map(x => x.m) }; });
     console.log('coach_plan:', JSON.stringify(r.e).slice(0, 400));
@@ -165,6 +167,18 @@ test('V3 coaching test: the plan for the balls at rest, drawn without errors', {
       assert.match(fit.text, shot.made ? /In the green|In the yellow|Outside the zone|Made/ : /Missed/);
       if (fit.e.sure && fit.e.sure.speed && fit.e.err <= 3.5) assert.match(fit.text, /Too hard/);
     }
+    // V4.2 (Dec 27 20:52: 448 errors, the balls flashing in the top view while one rolled): the top view drawn with a ball the
+    // follower has rolling; the page's status and buttons go into the column beside the table
+    const tv = await page.evaluate(async () => {
+      A.view = 'top'; const b = A.tk.balls()[0]; if (!FOL.S) FOL.S = { balls: new Map() }; const was = FOL.S.balls.get(b.key);
+      const n0 = DBG.ev.filter(e => e.k === 'error').length, t0 = performance.now();
+      while (performance.now() - t0 < 1200) { FOL.S.balls.set(b.key, { moving: true, lost: false, miss: false, t: performance.now() / 1000, x: 20, y: 20, hist: [] }); await new Promise(r => requestAnimationFrame(r)); }
+      if (was) FOL.S.balls.set(b.key, was); else FOL.S.balls.delete(b.key);
+      const errs = DBG.ev.filter(e => e.k === 'error').slice(n0).map(e => e.m), side = document.querySelector('#cam').classList.contains('side'), top = document.querySelector('#top').getBoundingClientRect();
+      return { errs, topv: document.querySelector('#cam').classList.contains('topv'), side, topLeft: top.left, colx: A.topLay && A.topLay.x, tableW: A.topLay && A.topLay.x };
+    });
+    console.log('top view:', JSON.stringify(tv));
+    assert.deepStrictEqual(tv.errs, []); assert.ok(tv.topv && tv.side && tv.topLeft >= tv.colx - 1 && tv.colx > 956 * 0.7, JSON.stringify(tv));
     assert.deepStrictEqual(errors, []);
   } finally { await browser.close(); srv.close(); fs.rmSync(dir, { recursive: true, force: true }); }
 });

@@ -2415,3 +2415,31 @@ percentages after the shot; an optional top view; plans too slow.
   cushion), diamonds, pockets; then drawCoach and drawBalls run with a top-view camera (topCamFor) in place of A.cam, so
   the plan, lines and trails are the same code. The near rail is at the bottom, the ends as the camera sees them. The
   stroke box goes in a column right of the table on a wide screen. Taps on balls are not mapped in the top view.
+
+## V4.2.0 (Dec 27): the top view, table first
+
+Owner, Dec 27 21:00, after Coach me on V4.1.0 in the top view (session 12:52, sessions branch): liked the top view; the
+balls flashed before the 9 and the screen was a mess after the shot; the text too big, "prioritize the table before the
+text"; switch the view during play from a menu; the table check "we're not telling it, hey, that looks good anymore",
+follow small camera moves and say when it moved too far, but not if it makes anything that works worse.
+- The flashing: topCamFor's camera had no unproj. drawBalls turns a ball the follower has rolling into table inches with
+  folToTable (A.cam.unproj) and threw on every look with a ball moving: 448 errors from 70 s to 177 s (the cue ball was
+  reset by the follower every 2 to 3 s from 145 s, so it counted as moving most of the time before the 9). The top view's
+  camera now keeps the real camera's unproj. The v3 coach test draws the top view with a ball rolling and expects no error.
+- Layout: on a wide screen the table takes the whole height on the left (rail 4 in, 6 px margins); the column at the right
+  (150 to 230 px, a fifth of the screen) takes the status (one line, 12 px), Menu, the stroke box (ball 24 px, 14 px words,
+  11 px why), and at the bottom the buttons (30 px high). The toast and the after-shot words go into the column too (CSS
+  body.topv / #cam.topv.side, placed with --colx/--colw from A.topLay). Upright: the table across the top, words under it.
+  The no-shot box goes in the column as well.
+- Menu during play in Coach me: Show the top view / Show the camera picture (A.view, saved, logged 'view').
+- Table on by itself (findTable): a find with all four corners and both side pockets (conf 0.99+) is looked for again a
+  second later; if the corners agree within 6 px (phone still), acceptTable runs, and after the diamond fit it carries on
+  only with 14+ diamonds and a median of 3.2 px or less after the fit (logged table_auto, table_auto_check), else the card
+  as before. In 40 sessions since Nov 1 every outline accepted would have passed except two at 3.3 to 3.8 (they would get
+  the card, as now); the one wrong one (Nov 2 20:27, 7 diamonds, 14.8) would not. Not in a table check. The swaying-phone
+  test's two finds were 7.5 px apart, so it gets the card.
+- Moved too far: steady() already follows a shift of up to 30 px either way (Dec 27 12:52: 4 to 9 px). When for 4 s with
+  the table still fewer than 3 of the pocket and diamond patches match (of 8 or more), the status says "The phone moved too
+  far to follow" until they match again (steady_lost / steady_back). Words only: nothing else changes.
+- Not explained by the log: the owner's screen recording stopping before the 5. The app kept looking (759 looks, no
+  reload, no crash record), so it was not the page dying.

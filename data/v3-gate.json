@@ -248,6 +248,19 @@
       "falseScratch": 0,
       "extraShots": 2,
       "note": "Coach me, the 1 to 9, 9 makes and a scratch; shots 8 and 19 were the cue ball moved back with the cue stick or the hand"
+    },
+    {
+      "when": "Dec 27 12:52",
+      "app": "V4.1.0",
+      "spot": "side",
+      "racks": 1,
+      "shots": 4,
+      "found": 4,
+      "madeRight": 4,
+      "falseIn": 0,
+      "falseScratch": 0,
+      "extraShots": 0,
+      "note": "Coach me in the top view, the 3, 5, 8 and 9, 4 makes; the 3 called about 7 s late"
     }
   ],
   "notCounted": [
