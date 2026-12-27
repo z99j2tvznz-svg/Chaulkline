@@ -129,20 +129,25 @@ function coachFactory(sim) {
     const SP = o0.speeds && o0.speeds.length === 3 && o0.speeds.every(v => v > 0.3 && v < 15) ? o0.speeds : [1.6, 3.2, 6];
     // (V3.17: and very hard, half again the hard roll: a draw near break speed, owner Nov 10)
     // (V3.29: o0.speedGain, how hard the player really hits each word against the plan, read back from their coached strokes)
-    const SG = o0.speedGain > 0.6 && o0.speedGain < 1.7 ? o0.speedGain : 1, TG = o0.tipGain > 0.4 && o0.tipGain < 1.6 ? o0.tipGain : 1;
-    const MPH = [SP[0], Math.sqrt(SP[0] * SP[1]), SP[1], Math.sqrt(SP[1] * SP[2]), SP[2], 1.5 * SP[2]].map(v => v * SG), TRY = [0, 1, 2, 3, 4, 5];
-    const SPEED_WORD = ['soft', 'soft to medium', 'medium', 'medium to hard', 'hard', 'very hard'];
+    // (V4.1, owner Dec 27 20:16: the coach learns the player's touch from where the cue ball really goes and moves its words,
+    // "if it says soft and it still goes too far, next time very soft, barely touch it". o0.speedGain is that touch: how far
+    // the player's word sends the ball against the simulation's same word (as a speed). The planner searches the same
+    // speeds in the simulation as before; only the word said for each speed moves: wordOf, on a ladder of eight words)
+    const SG = o0.speedGain > 0.4 && o0.speedGain < 2.5 ? o0.speedGain : 1, TG = o0.tipGain > 0.4 && o0.tipGain < 1.6 ? o0.tipGain : 1;
+    const MPH = [SP[0], Math.sqrt(SP[0] * SP[1]), SP[1], Math.sqrt(SP[1] * SP[2]), SP[2], 1.5 * SP[2]], TRY = [0, 1, 2, 3, 4, 5];
+    const LAD = ladder(SP), wordOf = m => { let bi = 0; LAD.base.forEach((b, i) => { if (Math.abs(Math.log(m / (b * SG))) < Math.abs(Math.log(m / (LAD.base[bi] * SG)))) bi = i; }); return bi; };
+    const SPEED_WORD = MPH.map(m => LAD.words[wordOf(m)]), WORD_I = MPH.map(m => wordOf(m));
     // V3.29 (owner, Dec 27: "it shows about 1 tip of top and says the ball should take a path and it's not even close"): the
     // follow and draw are planned in the player's own tips, the same unit as the side spin (the spin test measured what the
     // player's "one tip" does: about 0.17 of the radius until then), up to three tips each way (half the radius, the miscue
     // limit). Before, follow and draw were half and nearly the whole of the half radius (0.23 and 0.45), drawn as a dot the
     // player read as about one tip, while the simulation played two and a half of the player's tips. o0.tipGain: the
     // player's real follow and draw against the plan's, read back from their coached strokes (fitStroke), 1 until known
-    const TIP = o0.spinTip > 0.05 && o0.spinTip < 0.4 ? o0.spinTip : 0.17, SIDES = [-2, -1, 0, 1, 2].map(k => k * TIP);
+    const TIP = o0.spinTip > 0.05 && o0.spinTip < 0.4 ? o0.spinTip : 0.17, SIDES = [-1, 0, 1].map(k => k * TIP);
     const TIPV = TIP * (o0.tipGain > 0.4 && o0.tipGain < 1.6 ? o0.tipGain : 1), TIPS = [...new Set([-3, -2, -1, 0, 1, 2, 3].map(k => +Math.max(-0.5, Math.min(0.5, k * TIPV)).toFixed(3)))]; // (at most half the radius: the miscue limit)
     const init = () => [{ id: 0, x: cue.x, y: cue.y }].concat(objs.map(o => ({ id: o.n, x: o.x, y: o.y })));
     const run = (ang, v, a, b) => sim(init(), { angle: ang, speed: v, a, b }, P, { record: true, only: new Set([0]), maxT: 9 });
-    const strokeOf = (p, a, b) => ({ tip: +b.toFixed(2), side: +a.toFixed(2), tips: Math.round(a / TIP), tipsV: Math.round(b / TIPV), sg: +SG.toFixed(3), tg: +TG.toFixed(3), power: p + 1, mph: +MPH[p].toFixed(1), speed: SPEED_WORD[p], kind: b < -0.1 ? 'draw' : b > 0.1 ? 'follow' : 'center' });
+    const strokeOf = (p, a, b) => ({ tip: +b.toFixed(2), side: +a.toFixed(2), tips: Math.round(a / TIP), tipsV: Math.round(b / TIPV), sg: +SG.toFixed(3), tg: +TG.toFixed(3), power: p + 1, mph: +MPH[p].toFixed(1), speed: SPEED_WORD[p], word: WORD_I[p], wordBase: +LAD.base[WORD_I[p]].toFixed(2), kind: b < -0.1 ? 'draw' : b > 0.1 ? 'follow' : 'center' });
     function after(r) { const ht = r.hitAt ? r.hitAt.t : 0, pts = (r.paths[0] || []).filter(q => q[0] >= ht).map(q => [q[1], q[2]]); return pts; }
     // ---- the plan for A (V3.12): every kind of shot, with real percentages ----
     // Strokes run in the simulation; each candidate run again with a good amateur's errors (aim 0.2 degrees, speed 8%, tip
@@ -298,7 +303,7 @@ function coachFactory(sim) {
       }
       const pre = c => c.v0 * simple(c);
       direct.sort((x, y) => pre(y) - pre(x));
-      const top = direct.slice(0, 18).map(c => mc(centre(c), 10)); top.sort((x, y) => y.value - x.value);
+      const top = direct.slice(0, 10).map(c => mc(centre(c), 10)); top.sort((x, y) => y.value - x.value);
       // cheating the pocket (V3.19, owner Nov 11): the best six also aimed at either side of the pocket, a quarter of the
       // window in from its edge: the cut a little thinner or fuller, the cue ball's way turned, less margin to make it
       const cutOfR = (r, ang) => { const q = pathOf(r, A.n, true); if (q.length < 2) return 0; const d = unit(sub(q[Math.min(q.length - 1, 3)], q[0])); return Math.acos(Math.max(-1, Math.min(1, dot(d, [Math.cos(ang), Math.sin(ang)])))); };
@@ -358,7 +363,7 @@ function coachFactory(sim) {
       all.sort((x, y) => y.value - x.value);
       // the best three again with more runs before one is picked (a small sample flatters the lucky one)
       // (V3.29: the best eight, so the near ties below are judged on the same number of runs)
-      const fin = all.slice(0, 8).map(c => c.nN < 34 ? mc(c, 34 - c.nN) : c); fin.sort((x, y) => y.value - x.value); all.sort((x, y) => y.value - x.value);
+      const fin = all.slice(0, 5).map(c => c.nN < 28 ? mc(c, 28 - c.nN) : c); fin.sort((x, y) => y.value - x.value); all.sort((x, y) => y.value - x.value);
       let w = fin[0];
       // the simplest stroke that does the job (V3.22, Nov 16 18:02: routine pots were planned at break speed round three or
       // four cushions, because simplicity was only a tie-breaker in a search for the best score). Dr. Dave's first pattern
@@ -370,7 +375,7 @@ function coachFactory(sim) {
       if (w.kind === 'pot') {
         for (let t = 0; t < tierOf(w); t++) {
           const cs = all.filter(c => c.kind === 'pot' && tierOf(c) === t); if (!cs.length) continue;
-          const b = cs.reduce((x, y) => (y.value > x.value ? y : x)); if (b.nN < 34) mc(b, 24);
+          const b = cs.reduce((x, y) => (y.value > x.value ? y : x)); if (b.nN < 28) mc(b, 18);
           if (b.value >= 0.9 * w.value) { w = b; break; }
         }
       }
@@ -761,6 +766,12 @@ function coachFactory(sim) {
   // about a tip); nothing said of a stroke not read well (the cue ball's way rebuilt to over 3.5 in, or the object ball's
   // to over 2)
   const SPEED_WORDS = ['soft', 'soft to medium', 'medium', 'medium to hard', 'hard', 'very hard'];
+  // the eight words the coach can say for a speed (V4.1), each with its speed for a player of exactly the simulation's touch
+  function ladder(speeds) {
+    const SP = speeds && speeds.length === 3 && speeds.every(v => v > 0.3 && v < 15) ? speeds : [1.6, 3.2, 6];
+    return { words: ['barely touch it', 'very soft', 'soft', 'soft to medium', 'medium', 'medium to hard', 'hard', 'very hard'],
+      base: [0.5 * SP[0], 0.72 * SP[0], SP[0], Math.sqrt(SP[0] * SP[1]), SP[1], Math.sqrt(SP[1] * SP[2]), SP[2], 1.5 * SP[2]] };
+  }
   function speedWordOf(mph, speeds) {
     const SP = speeds && speeds.length === 3 ? speeds : [1.6, 3.2, 6], M = [SP[0], Math.sqrt(SP[0] * SP[1]), SP[1], Math.sqrt(SP[1] * SP[2]), SP[2], 1.5 * SP[2]];
     let bi = 0; M.forEach((m, i) => { if (Math.abs(Math.log(mph / m)) < Math.abs(Math.log(mph / M[bi]))) bi = i; }); return SPEED_WORDS[bi];
@@ -849,7 +860,7 @@ function coachFactory(sim) {
     }
     return { railMu: best.railMu, tip: best.tip, err: +(best.e / rolls.length).toFixed(1) };
   }
-  return { plan, gradeAt, fanGrade, fitStroke, strokeWords, speedWordOf, POWER_MPH, powerOf, speedFor, railBounce, fitSpin, fitSpinAll, fitDraw };
+  return { plan, gradeAt, fanGrade, fitStroke, strokeWords, speedWordOf, ladder, POWER_MPH, powerOf, speedFor, railBounce, fitSpin, fitSpinAll, fitDraw };
 }
 const COACH = coachFactory(typeof simulate !== 'undefined' ? simulate : typeof module !== 'undefined' ? require('../core.js').simulate : null);
 if (typeof module !== 'undefined') module.exports = COACH;

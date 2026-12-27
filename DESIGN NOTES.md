@@ -2381,3 +2381,37 @@ menus around what he wants (pick in the menu first, no touching the phone in pla
   "table not checked: run Table check" without one. Offline check (7 planned pots, 0.28 in on every ball): the landing
   moves a median 1.4-6 in (about a quarter diamond), the 90th percentile 3.5-13 in (up to a diamond on hard or big-follow
   strokes).
+
+## V4.1.0 (Dec 27): the coaching rebuilt around the player's touch
+
+Owner, Dec 27 20:12-20:17: "I'm hitting the ball the way it's telling me to, and it's not working"; learn over time ("if it
+says soft and it still goes too far, next time very soft, barely touch it"); concise; plain words, no diamonds or
+percentages after the shot; an optional top view; plans too slow.
+- What the sessions showed (offline, /tmp scripts, not kept): replaying 70 coached shots (Nov 17 22:50, Nov 22 22:27,
+  Dec 27 11:43) with the plan's stroke and the aim seen, the simulation's stop was a median 26 in from the real one; the
+  best single table setting (cloth roll-out, cushion bounce, speed and spin scales) only got 22 in, and object-ball tracks
+  could not pin the cloth down (3 to 9 in/s/s fit alike). The read-back (fitStroke) uses the same simulation, so it cannot
+  tell a different stroke from a wrong simulation. Two things were plainly wrong in the app: (1) the ring drawn and the
+  "short/long" after the shot were p.target, the middle of the zone, which was 1 to 5 diamonds from where the stroke shown
+  ends (p.path.p) on 20 of 30 plans on Dec 27; (2) the speed learning never stored (V3.29 unit mix-up).
+- Touch (coachTouchAdd): after each coached pot or bank with the cue ball through the ghost ball (coach_compare), its real
+  travel after the object ball against the plan's path gives the player's speed for the word in the simulation's terms
+  (plan mph x root of the travel ratio, over the word's base speed). speedGain = median, pulled to 1 by n/(n+3), from 2
+  shots, 0.4-2.5; logged coach_touch, stored with the tip reads (chalkline.v3.coachcal2). On the three sessions it would
+  have been 1.23 to 1.61: his cue ball travelled 1.3 to 1.8 times the plan's way (the tracked path is only ~4% longer
+  than its smoothed self, so not jitter).
+- coach.js: the planner searches the same six speeds as before; the word for each comes from an eight-word ladder
+  (COACH.ladder: barely touch it, very soft, soft ... very hard), the word whose base speed x speedGain is nearest. stroke
+  gets word and wordBase. Side spin searched at -1..1 tips (was -2..2); 10 candidates to the first runs (was 18), the best
+  5 to 28 runs (was 8 to 34): 3.7 s to 2.1 s a plan on Dec 27's layouts here.
+- After the shot (coachSay from coachShotEnd, 2.3 s, after late calls): "Good shape / Shape, just / Made, no shape /
+  Missed: hit it thinner|fuller", then the speed from the travel ratio (1.6+ way too hard, 1.2+ a little too hard, to 0.83
+  good speed, to 0.6 a little soft, below way too soft) with "softer next time" or "a bit more stroke". The shot's line
+  says the same in two words. The read-back now only gives the cut of a miss.
+- Before the shot: the shot, the stroke (gold), one line of why without distances, and a note only for a raised cue, a
+  cheat, a tight ball or an unchecked table.
+- Top view (A.view, picked under Coach me on the home screen): drawTop paints the table from above, rail and felt in the
+  colours sampled when the table is accepted (topColours: medians of 105 felt spots and the wood 4.5 in beyond each
+  cushion), diamonds, pockets; then drawCoach and drawBalls run with a top-view camera (topCamFor) in place of A.cam, so
+  the plan, lines and trails are the same code. The near rail is at the bottom, the ends as the camera sees them. The
+  stroke box goes in a column right of the table on a wide screen. Taps on balls are not mapped in the top view.

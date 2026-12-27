@@ -2,7 +2,7 @@
 // Watch: find the table, then every look runs the ball finder on the table strip, maps the balls to table inches and
 // hands them to the tracker (src/track.js), which keeps each ball's name and calls the shots. The screen shows what the
 // tracker knows; a tap on a ball renames it. Everything is written to the debug log for Save debug.
-const VERSION = 'V4.0.0';
+const VERSION = 'V4.1.0';
 const $ = s => document.querySelector(s);
 const KEY = 'chalkline.v3', BASE = new URL('./', location.href).href;
 const BALLCOL = ['#f4f1e8', '#e8c11d', '#2a52c9', '#d03a2f', '#6a3fa0', '#e8782a', '#1f8a4c', '#8c2433', '#16181b', '#e8c11d', '#2a52c9', '#d03a2f', '#6a3fa0', '#e8782a', '#1f8a4c', '#8c2433'];
@@ -62,8 +62,8 @@ const numName = n => n === 0 ? 'cue ball' : n == null ? 'unknown ball' : n + ' b
 // ---------- settings and the last session ----------
 // eng27: V3.27 makes the graphics chip the default once (the finder's run is now set up once and replayed, which stops
 // the build-up that made Safari close the page); a crash there still switches back to the processor, and that sticks
-function save() { try { localStorage.setItem(KEY, JSON.stringify({ ft: A.ft, lastSess: A.lastSess, engine: A.engine, game: A.game, eng27: true })); } catch (e) { } }
-try { const d = JSON.parse(localStorage.getItem(KEY) || 'null'); if (d) { if ([7, 8, 9].includes(d.ft)) A.ft = d.ft; A.lastSess = d.lastSess || null; if (d.engine === 'gpu') A.engine = 'gpu'; if (d.game === 8) A.game = 8; }
+function save() { try { localStorage.setItem(KEY, JSON.stringify({ ft: A.ft, lastSess: A.lastSess, engine: A.engine, game: A.game, view: A.view, eng27: true })); } catch (e) { } }
+try { const d = JSON.parse(localStorage.getItem(KEY) || 'null'); if (d) { if ([7, 8, 9].includes(d.ft)) A.ft = d.ft; A.lastSess = d.lastSess || null; if (d.engine === 'gpu') A.engine = 'gpu'; if (d.game === 8) A.game = 8; if (d.view === 'top') A.view = 'top'; }
   if ((!d || !d.eng27) && navigator.gpu) A.engine = 'gpu'; } catch (e) { }
 // ---------- crash notes: a few words in the phone's storage after every step, so if Safari closes the page we know where ----------
 // (V3.0 on the owner's iPhone: Safari closed the page seconds after the ball finder started on the graphics chip; the same
@@ -163,6 +163,8 @@ function renderHome() {
   for (const f of [7, 8, 9]) { const b = document.createElement('button'); b.textContent = f + ' ft'; b.className = f === A.ft ? 'on' : ''; b.onclick = () => { A.ft = f; save(); renderHome(); }; sf.appendChild(b); }
   // the game for Play a rack (V3.9.0): 9-ball, or 8-ball (all fifteen balls; the rack is over when the 8 goes in)
   const sfg = $('#segFargo'); if (sfg) { sfg.innerHTML = ''; for (const v of [300, 400, 500, 600, 700]) { const b = document.createElement('button'); b.textContent = String(v); b.className = Math.abs(fargo() - v) < 50 ? 'on' : ''; b.onclick = () => { try { localStorage.setItem(FG_KEY, String(v)); } catch (e) { } renderHome(); }; sfg.appendChild(b); } }
+  // (V4.1, owner Dec 27 20:15: a clean top view of the table for coaching, chosen here before play, no button during it)
+  const sv = $('#segView'); if (sv) { sv.innerHTML = ''; for (const [v, l] of [['cam', 'Camera picture'], ['top', 'Top view']]) { const b = document.createElement('button'); b.textContent = l; b.className = (A.view || 'cam') === v ? 'on' : ''; b.onclick = () => { A.view = v; save(); renderHome(); }; sv.appendChild(b); } }
   const sg = $('#segGame'); if (sg) { sg.innerHTML = ''; for (const g of [9, 8]) { const b = document.createElement('button'); b.textContent = g + '-ball'; b.className = g === (A.game || 9) ? 'on' : ''; b.onclick = () => { A.game = g; save(); renderHome(); }; sg.appendChild(b); } }
   const gb = $('#goBtn small'); if (gb) gb.textContent = (A.game === 8 ? '8-ball, all fifteen balls: made balls, scratches, runs; the rack is over when the 8 goes in or only the cue ball is left.' : '9-ball: made balls, scratches, the first ball hit, runs; the rack is done by itself when only the cue ball is left.');
   const se = $('#segEng'); if (se) { se.innerHTML = ''; for (const [v, l] of [['cpu', 'Processor'], ['gpu', 'Graphics chip']]) { const b = document.createElement('button'); b.textContent = l; b.className = v === A.engine ? 'on' : ''; b.onclick = () => { A.engine = v; save(); renderHome(); }; se.appendChild(b); } }
@@ -500,10 +502,22 @@ async function acceptTable() {
   if (A.mode === 'tablecheck') tcAccepted();
   runPending();
 }
+// the top view's colours (V4.1): the felt from many spots on the cloth, the rail from the wood beyond each cushion, the middle
+// of each colour channel (a ball or a hand on a few spots does not move it); the app's own colours when the picture is not there
+function topColours() {
+  if (!A.fctx || !A.cam) return null; const im = A.fctx.getImageData(0, 0, A.W, A.H), P = A.P, px = (x, y, z) => { const p = A.cam.proj(x, y, z), i = Math.round(p[0]), j = Math.round(p[1]);
+    if (i < 0 || j < 0 || i >= A.W || j >= A.H) return null; const k = (j * A.W + i) * 4; return [im.data[k], im.data[k + 1], im.data[k + 2]]; };
+  const mid = a => [0, 1, 2].map(c => { const v = a.map(q => q[c]).sort((x, y) => x - y); return v[v.length >> 1]; }), felt = [], rail = [];
+  for (let i = 1; i < 16; i++) for (let j = 1; j < 8; j++) { const q = px(P.L * i / 16, P.W * j / 8, 0); if (q) felt.push(q); }
+  for (let i = 1; i < 12; i++) { const x = P.L * i / 12; if (Math.abs(x - P.L / 2) < 6) continue; for (const [y, z] of [[-4.5, 1.5], [P.W + 4.5, 1.5]]) { const q = px(x, y, z); if (q) rail.push(q); } }
+  for (let j = 1; j < 6; j++) for (const x of [-4.5, P.L + 4.5]) { const q = px(x, P.W * j / 6, 1.5); if (q) rail.push(q); }
+  return felt.length > 20 && rail.length > 6 ? { felt: mid(felt), rail: mid(rail) } : null;
+}
 // the cloth's colour, once the table is accepted: a hidden ball's spot that shows only this colour is bare (see bareCloth)
 function clothRef() {
   try { grab(); A.cloth = sampleCloth(A.fctx.getImageData(0, 0, A.W, A.H), A.quad); dbg('cloth', A.cloth ? { h: Math.round(A.cloth.h), s: r2(A.cloth.s), v: r2(A.cloth.v) } : { none: true }); }
   catch (e) { A.cloth = null; dbg('error', { m: 'cloth ' + String(e && e.message || e).slice(0, 120) }); }
+  try { A.topCol = topColours(); dbg('top_colours', A.topCol); } catch (e) { A.topCol = null; }
 }
 function emptyAt(x, y) {
   if (!A.cloth || !A.fctx || !A.cam) return null;
@@ -704,18 +718,13 @@ function onShotEnd(sh) {
 // the shot's words against the plan (V3.14, owner Nov 9: "30% off plan" said nothing): where the cue ball stopped against the
 // perfect spot, long or short along the way it was going and to the side, in inches; and the angle off the object ball
 function coachWords(c) {
-  if (!c) return ''; const w = [], s = c.stop;
-  // (V3.25: the angle it came off the object ball is no longer said: at two or three looks a second it read 116 to 170
-  // degrees on Nov 17 22:50's made shots; the stroke read back (fitStroke) says what the stroke did)
-  // (V3.29: in diamonds to the nearest quarter, as players say it, owner Oct 22)
-  const D = A.P.L / 8, qd = x => { const k = Math.max(0.25, Math.round(Math.abs(x) / D * 4) / 4), f = { 0.25: '¼', 0.5: '½', 0.75: '¾' }[k % 1] || ''; return (Math.floor(k) || '') + f + ' diamond' + (k > 1 ? 's' : ''); };
-  if (s) { if (s.off < D / 8) w.push('stopped on the spot'); else if (s.along == null) w.push('stopped ' + qd(s.off) + ' off the spot');
-    else { const t = []; if (Math.abs(s.along) >= D / 8) t.push(qd(s.along) + ' ' + (s.along > 0 ? 'long' : 'short')); if (Math.abs(s.side) >= D / 8) t.push(qd(s.side) + ' to the side'); w.push('stopped ' + (t.join(', ') || qd(s.off) + ' off the spot')); } }
-  return w.length ? ' · ' + w.join(', ') : '';
+  // (V4.1: one word for the speed and one for the shape, like the big words; no diamonds, owner Dec 27 20:15)
+  if (!c || c.shot === 'safety') return ''; const tw = touchWord(c.compare ? c.compare.travel : null);
+  return (tw ? ' · ' + tw.toLowerCase() : '') + (c.madeA && c.landed ? ' · ' + (c.landed === 'out' ? 'no shape' : 'shape') : '');
 }
 function lateOpen(sh) { return !!(A.tk && sh && A.tk.S.tracks.some(tr => tr.ok && tr.state === 'hidden' && tr.lostT != null && tr.lostT >= sh.t0 - 0.6)); }
 function toastWaitCheck(force) { const w = A.toastWait; if (!w) return; if (force || A.tk.S.phase === 'shot' || !lateOpen(w.sh) || performance.now() > w.until) { A.toastWait = null; shotToast(w.row); } }
-function shotToast(row) { toast('Shot ' + row.n + ': ' + shotWords(row) + coachWords(row.coach) + (row.coach && row.coach.landed ? ' · cue ball ' + ({ green: 'in the green: the right side', yellow: 'in the yellow: workable', out: 'outside the zone' })[row.coach.landed] : row.coach && row.coach.zone ? ' · cue ball outside the zone' : '')); }
+function shotToast(row) { toast('Shot ' + row.n + ': ' + shotWords(row) + coachWords(row.coach)); }
 // Each ball's path in the shot: the tracker's positions from just before the shot started, kept after it ends (and for the
 // balls that went in) until the next shot starts, so a quick look at the phone after the shot shows the whole of it.
 const PATH = new Map(); // ball key -> { num, pts: [{ t, x, y }] }
@@ -1649,8 +1658,80 @@ function drawLoop() {
   if ((A.phase === 'run' || A.phase === 'load') && A.cam) { drawDrill(c, S2); drawBU(c, S2); drawTC(c, S2); }
   if (A.pathClearAt && performance.now() > A.pathClearAt) { PATH.clear(); A.pathClearAt = null; }
   if (A.phase !== 'run' || !A.tk || !A.cam) return;
+  if (A.mode === 'coach' && A.view === 'top' && !A.stest) { drawTop(c, F); return; }
   if (A.mode === 'coach') drawCoach(c, S2, F);
   drawBalls(c, S2, F);
+}
+// ---------- the top view (V4.1, owner Dec 27 20:15) ----------
+// Coach me can show a clean drawing of the table from above instead of the camera picture: the rail in the rail's own colour
+// round the felt in the felt's (both from the picture when the table was found, topColours), the balls in their colours,
+// and over it the same plan, lines and trails as on the camera picture. The ball finder keeps watching the camera behind it.
+// The near rail is at the bottom and the ends are as the camera sees them, so the drawing turns the way the player looks.
+function topCamFor(F) {
+  // (the status line takes the top 62 px; the stroke box goes in a column right of the table when the screen is wide, else
+  // under it)
+  const P = A.P, B = 5.5, m = 10, top = 62, side = F.w > F.h, colW = side ? 280 : 0, room = side ? 0 : 150;
+  const s = Math.min((F.w - 2 * m - colW) / (P.L + 2 * B), (F.h - top - room - m) / (P.W + 2 * B));
+  const w = (P.L + 2 * B) * s, h = (P.W + 2 * B) * s, ox = (side ? m : (F.w - w) / 2) + B * s, oy = top + Math.max(0, (F.h - top - room - m - h) / 2) + B * s;
+  A.topBox = side ? { x: m + w + 14, y: top + 8, w: F.w - (m + w + 14) - m } : { x: m, y: top + h + 12, w: F.w - 2 * m };
+  const fx = A.cam.proj(P.L, P.W / 2, 0)[0] < A.cam.proj(0, P.W / 2, 0)[0], nearY0 = A.cam.proj(P.L / 2, 0, 0)[1] > A.cam.proj(P.L / 2, P.W, 0)[1];
+  const X = x => ox + (fx ? P.L - x : x) * s, Y = y => oy + (nearY0 ? P.W - y : y) * s;
+  return { ok: true, s, ox, oy, B, w, h, proj: (x, y) => [X(x), Y(y)], ballRad: (x, y, z, r) => r * s, flipX: fx, nearY0 };
+}
+function drawTop(c, F) {
+  const P = A.P, T = topCamFor(F), s = T.s, col = A.topCol || { felt: [40, 150, 200], rail: [70, 45, 30] }, rgb = (a, k = 1) => 'rgb(' + a.map(v => Math.max(0, Math.min(255, Math.round(v * k)))).join(',') + ')';
+  c.fillStyle = '#0b1014'; c.fillRect(0, 0, F.w, F.h);
+  const x0 = T.ox - T.B * s, y0 = T.oy - T.B * s;
+  // the rail: its colour, a little lighter at the top edge, with a soft shadow under the table
+  c.save(); c.shadowColor = 'rgba(0,0,0,.55)'; c.shadowBlur = 18; c.shadowOffsetY = 6;
+  const gr = c.createLinearGradient(0, y0, 0, y0 + T.h); gr.addColorStop(0, rgb(col.rail, 1.18)); gr.addColorStop(1, rgb(col.rail, 0.82));
+  c.fillStyle = gr; c.beginPath(); c.roundRect ? c.roundRect(x0, y0, T.w, T.h, 3.2 * s) : c.rect(x0, y0, T.w, T.h); c.fill(); c.restore();
+  // the felt, brighter in the middle as under a lamp; the cushions a line of darker felt along its edge
+  const fx0 = T.ox, fy0 = T.oy, fw = P.L * s, fh = P.W * s, rg = c.createRadialGradient(fx0 + fw / 2, fy0 + fh / 2, fh * 0.1, fx0 + fw / 2, fy0 + fh / 2, fw * 0.62);
+  rg.addColorStop(0, rgb(col.felt, 1.12)); rg.addColorStop(1, rgb(col.felt, 0.86)); c.fillStyle = rg; c.fillRect(fx0, fy0, fw, fh);
+  c.strokeStyle = rgb(col.felt, 0.7); c.lineWidth = Math.max(2, 1.2 * s); c.strokeRect(fx0 + c.lineWidth / 2, fy0 + c.lineWidth / 2, fw - c.lineWidth, fh - c.lineWidth);
+  // the diamonds on the rail, and the pockets
+  c.fillStyle = 'rgba(244,241,232,.85)';
+  for (let i = 1; i < 8; i++) { if (i === 4) continue; for (const y of [-2.6, P.W + 2.6]) { const p = T.proj(P.L * i / 8, y); c.beginPath(); c.arc(p[0], p[1], Math.max(1.5, 0.35 * s), 0, Math.PI * 2); c.fill(); } }
+  for (let j = 1; j < 4; j++) for (const x of [-2.6, P.L + 2.6]) { const p = T.proj(x, P.W * j / 4); c.beginPath(); c.arc(p[0], p[1], Math.max(1.5, 0.35 * s), 0, Math.PI * 2); c.fill(); }
+  for (const pk of P.pockets) { const p = T.proj(pk.x, pk.y); c.fillStyle = '#050607'; c.beginPath(); c.arc(p[0], p[1], (pk.corner ? 2.5 : 2.2) * s, 0, Math.PI * 2); c.fill(); c.strokeStyle = 'rgba(255,255,255,.08)'; c.lineWidth = 1; c.stroke(); }
+  // the plan and the balls, drawn by the same code as on the camera picture, with the top view as the camera
+  const cam = A.cam, F2 = { k: 1, x: 0, y: 0, w: F.w, h: F.h }, S2 = p => p;
+  A.cam = T; A.topOn = true;
+  try { drawCoach(c, S2, F2); drawBalls(c, S2, F2); } finally { A.cam = cam; A.topOn = false; }
+}
+// the stroke in the top view: the ball and the lines under it, in a column beside the table (wrapped to its width)
+function coachStrokeCol(c, Bx, st, n, pa) {
+  const R = 40, shot = pa && pa.shot || 'pot', what = { pot: 'Pot the ' + n, bank: 'Bank the ' + n, kick: 'Kick at the ' + n, kick2: 'Kick at the ' + n + ', 2 rails', safety: 'Safety on the ' + n }[shot] || 'The ' + n;
+  const why = coachWhy(pa, st, n), note = st.jacked ? 'cue raised, a ball behind' : st.cheat ? 'cheat the pocket: hit it a little ' + st.cheat : pa && pa.tight && pa.tight.length ? 'tight past the ' + pa.tight.join(' and the ') : bzGet() ? '' : 'table not checked: run Table check';
+  const lines = [[what, '700 17px', 'rgba(244,241,232,.97)'], [coachTipWords(st), '700 17px', '#ffd27a'], [powerWord(st), '700 17px', '#ffd27a'], [why, '500 13px', 'rgba(244,241,232,.85)'], [note, '500 12px', 'rgba(255,210,122,.8)']].filter(l => l[0]);
+  const wrap = (t, font) => { c.font = font + ' system-ui, -apple-system, sans-serif'; const out = []; let cur = ''; for (const wd of t.split(' ')) { const tr = cur ? cur + ' ' + wd : wd; if (c.measureText(tr).width > Bx.w - 24 && cur) { out.push(cur); cur = wd; } else cur = tr; } if (cur) out.push(cur); return out; };
+  const rows = []; for (const [t, f, col] of lines) for (const r of wrap(t, f)) rows.push([r, f, col, parseInt(f.split(' ')[1])]);
+  const h = 2 * R + 28 + rows.reduce((a, r) => a + r[3] + 6, 0);
+  c.fillStyle = 'rgba(255,255,255,.04)'; c.beginPath(); c.roundRect ? c.roundRect(Bx.x, Bx.y, Bx.w, h, 14) : c.rect(Bx.x, Bx.y, Bx.w, h); c.fill();
+  const x = Bx.x + 12 + R, y = Bx.y + 12 + R;
+  c.fillStyle = 'rgba(244,241,232,.95)'; c.beginPath(); c.arc(x, y, R, 0, Math.PI * 2); c.fill();
+  c.strokeStyle = 'rgba(11,16,20,.25)'; c.lineWidth = 1; c.beginPath(); c.moveTo(x - R, y); c.lineTo(x + R, y); c.moveTo(x, y - R); c.lineTo(x, y + R); c.stroke();
+  for (let k = 1; k <= 3; k++) { c.beginPath(); c.arc(x, y, k * R / 6, 0, Math.PI * 2); c.setLineDash(k === 3 ? [3, 3] : []); c.strokeStyle = k === 3 ? 'rgba(208,58,47,.45)' : 'rgba(11,16,20,.2)'; c.stroke(); c.setLineDash([]); }
+  const tv = st.tipsV != null ? st.tipsV : Math.round((st.tip || 0) / 0.17), tk = st.tips || 0;
+  c.fillStyle = 'rgba(40,90,200,.85)'; c.beginPath(); c.arc(x + tk * R / 6, y - tv * R / 6, Math.max(4, R * 0.15), 0, Math.PI * 2); c.fill(); c.strokeStyle = 'rgba(11,16,20,.6)'; c.stroke();
+  let ty = Bx.y + 2 * R + 30; c.textAlign = 'left'; c.textBaseline = 'top';
+  for (const [t, f, col, px] of rows) { c.font = f + ' system-ui, -apple-system, sans-serif'; c.fillStyle = col; c.fillText(t, Bx.x + 12, ty); ty += px + 6; }
+}
+// the balls in the top view: each in its colour, a banded ball white with its colour round the middle, lit from above
+function topBalls(c, items) {
+  for (const it of items) {
+    if (it.b.state === 'hidden' || it.b.state === 'pending') { c.globalAlpha = 0.35; }
+    const n = it.b.num, r = it.r - 1, [x, y] = it.s, base = n == null ? '#9aa4aa' : BALLCOL[n];
+    c.save(); c.shadowColor = 'rgba(0,0,0,.45)'; c.shadowBlur = r * 0.6; c.shadowOffsetY = r * 0.25;
+    c.fillStyle = n != null && n > 8 ? '#f4f1e8' : base; c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill(); c.restore();
+    if (n != null && n > 8) { c.save(); c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.clip(); c.fillStyle = base; c.fillRect(x - r, y - r * 0.55, 2 * r, r * 1.1); c.restore(); }
+    const g = c.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.1, x, y, r); g.addColorStop(0, 'rgba(255,255,255,.55)'); g.addColorStop(0.35, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(0,0,0,.28)');
+    c.fillStyle = g; c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill();
+    if (n !== 0) { c.fillStyle = 'rgba(250,248,240,.95)'; c.beginPath(); c.arc(x, y, r * 0.48, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#111'; c.font = '700 ' + Math.max(8, Math.round(r * 0.62)) + 'px system-ui, -apple-system, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(n == null ? '?' : String(n) + (it.b.sure ? '' : '?'), x, y + 0.5); }
+    c.globalAlpha = 1;
+  }
 }
 
 // ---------- coaching test (V3.10, owner Nov 9) ----------
@@ -1711,7 +1792,7 @@ function coachDone(id, r) {
   if (!r || r.error) { if (r && r.error) dbg('error', { m: 'coach ' + r.error.slice(0, 120), balls: CO.pending, opts: coachOpts() }); CO.plan = null; return; }
   CO.plan = r; CO.balls = CO.pending; CO.poly = null; $('#rejectBtn').hidden = A.mode !== 'coach';
   const cnt = { green: 0, red: 0, blocked: 0 }; if (r.cells) for (const v of r.cells) { if (v === 1) cnt.green++; else if (v === 3) cnt.red++; else if (v === 4) cnt.blocked++; }
-  dbg('coach_plan', { order: r.order, A: r.A, B: r.B, C: r.C, inHand: !!r.inHand, noShot: r.noShot || null, spot: r.spot && r.spot.map(r1), path: r.path ? { shot: r.path.shot, kind: r.path.kind, cut: r.path.cut, stroke: r.path.stroke || null, make: r.path.make, next: r.path.next, legal: r.path.legal, opp: r.path.opp, alt: r.path.alt || null, alts: r.path.alts || null, n: (r.path.pts || []).length, end: r.path.p && r.path.p.map(r1) } : null, route: r.route ? { kind: r.route.kind, s: r.route.s } : null, fan: r.zoneFan ? { g: r.zoneFan.g, y: r.zoneFan.y, phi: r.zoneFan.phi, s: r.zoneFan.s, onLine: r.zoneFan.onLine, r0: r.zoneFan.r0, r1: r.zoneFan.r1, rm: r.zoneFan.rm, q0: r.zoneFan.q0, qmax: r.zoneFan.qmax } : null, target: r.target ? r.target.map(r1) : null, tight: r.path && r.path.tight || null, thin: r.path ? r.path.fanThin : null, cells: cnt, ms: r.ms, balls: CO.balls });
+  dbg('coach_plan', { posSd: coachOpts().posSd, order: r.order, A: r.A, B: r.B, C: r.C, inHand: !!r.inHand, noShot: r.noShot || null, spot: r.spot && r.spot.map(r1), path: r.path ? { shot: r.path.shot, kind: r.path.kind, cut: r.path.cut, stroke: r.path.stroke || null, make: r.path.make, next: r.path.next, legal: r.path.legal, opp: r.path.opp, alt: r.path.alt || null, alts: r.path.alts || null, n: (r.path.pts || []).length, end: r.path.p && r.path.p.map(r1) } : null, route: r.route ? { kind: r.route.kind, s: r.route.s } : null, fan: r.zoneFan ? { g: r.zoneFan.g, y: r.zoneFan.y, phi: r.zoneFan.phi, s: r.zoneFan.s, onLine: r.zoneFan.onLine, r0: r.zoneFan.r0, r1: r.zoneFan.r1, rm: r.zoneFan.rm, q0: r.zoneFan.q0, qmax: r.zoneFan.qmax } : null, target: r.target ? r.target.map(r1) : null, tight: r.path && r.path.tight || null, thin: r.path ? r.path.fanThin : null, cells: cnt, ms: r.ms, balls: CO.balls });
 }
 // the player rejects the plan on the screen (owner, Nov 9: "this isn't realistic"): everything the plan was made from and a
 // picture of the table, for the review (was a ball or the table read wrong, or was the plan wrong); the next shot's row says so
@@ -1748,10 +1829,15 @@ function coachShotEnd(sh, row, row1) {
       const ratio = plen(rp.slice(near)) / Math.max(1, plen(plan)), end = p.path.p;
       c.compare = { angle: Math.round(da), travel: r2(ratio), stopOff: end && at ? r1(Math.hypot(at[0] - end[0], at[1] - end[1])) : null, powerSeen: p.path.stroke ? r1(p.path.stroke.power * Math.sqrt(ratio)) : null };
       dbg('coach_compare', Object.assign({ n: sh.n, made: !!madeA }, c.compare));
+      // (V4.1, owner Dec 27 20:16: the coach learns the player's touch from where the cue ball really went: how far it
+      // travelled after the object ball against the plan's way. Travel goes about with the speed squared, so the speed the
+      // player's word really gave, in the simulation's terms, is the plan's speed times the root of the ratio; over the
+      // speed that word has for a player of the simulation's own touch, it is the player's touch for that shot)
+      const sk = p.path.stroke; if (sk && sk.wordBase > 0 && sk.mph > 0 && plen(plan) >= 8 && !sh.scratch && ['pot', 'bank'].includes(p.path.shot)) coachTouchAdd(sh.n, sk.mph * Math.sqrt(ratio) / sk.wordBase, ratio);
     }
   }
   // where it stopped against the perfect spot: long or short along the way the plan had the cue ball going there, and to the side
-  const tgt = p.target || p.spot;
+  const tgt = p.path && p.path.p || p.target || p.spot; // (V4.1: against where the planned stroke ends, the ring drawn, not the zone's middle)
   if (at && tgt && !sh.scratch && p.path && p.path.shot !== 'safety') {
     const way = (p.path.pts || []).concat([tgt]); let u = null;
     for (let i = way.length - 2; i >= 0 && !u; i--) { const d = [tgt[0] - way[i][0], tgt[1] - way[i][1]], l = Math.hypot(d[0], d[1]); if (l > 3) u = [d[0] / l, d[1] / l]; }
@@ -1759,7 +1845,7 @@ function coachShotEnd(sh, row, row1) {
     c.stop = { off: r1(Math.hypot(d[0], d[1])), along: u ? r1(d[0] * u[0] + d[1] * u[1]) : null, side: u ? r1(d[1] * u[0] - d[0] * u[1]) : null };
   }
   if (sh.scratch) CO.scratchT = A.tk.S.t; // ball in hand next
-  row1.coach = c; dbg('coach_shot', Object.assign({ n: sh.n }, c));
+  row1.coach = c; dbg('coach_shot', Object.assign({ n: sh.n }, c)); setTimeout(() => coachSay(c), 2300);
   fitStart(sh, p, c, st.balls);
 }
 // V3.25 (owner, Nov 18): the stroke the player really played, read back from the balls' ways (COACH.fitStroke), against the
@@ -1792,24 +1878,20 @@ function fitDone2(rec) {
   c.fit = { v: f.v, mph: f.mph, b: f.b, aim: f.aim, err: f.err, obErr: f.obErr, cut: c.madeA ? null : f.cut, need: f.need, sure: f.sure, words: w.words };
   dbg('coach_fit', Object.assign({ n: rec.n, made: c.madeA, landed: c.landed, plan: { mph: +(rec.plan.v / 17.6).toFixed(1), b: rec.plan.b, a: rec.plan.a, speed: rec.plan.speed } }, f, { words: w.words }));
   coachCalAdd(rec, f);
-  if (A.mode !== 'coach' || A.stest) return;
-  coachSay(c, w);
+  // (V4.1: the big words are said from coachShotEnd's timer; the read-back only adds the cut of a miss)
 }
 // said big (owner, Nov 17: words are hard to read from the TV): the first line where it ended, the second what the stroke did
-function coachSay(c, w) {
-  const top = !c.madeA ? ['Missed' + (w.cut ? ': ' + w.cut : ''), 'no'] : c.landed === 'green' ? ['In the green', 'ok'] : c.landed === 'yellow' ? ['In the yellow', 'mid'] : c.landed === 'out' ? ['Outside the zone', 'out'] : ['Made', 'ok'];
-  const rest = w.words.filter(x => x !== w.cut).map(x => x.replace(/ \((.+), the plan said (.+)\)$/, ' ($1, not $2)'));
-  // (a good stroke said only when the read is sure of both the speed and the tip)
-  // (V3.29: where it stopped against the target, in diamonds to the nearest quarter: long or short along its way in, and off
-  // to the side of it)
-  const D = A.P.L / 8, qd = x => { const k = Math.round(Math.abs(x) / D * 4) / 4, f = { 0.25: '¼', 0.5: '½', 0.75: '¾' }[k % 1] || ''; return (Math.floor(k) || '') + f + ' diamond' + (k > 1 ? 's' : ''); };
-  if (c.madeA && c.stop && c.stop.off != null) { const al = c.stop.along, sd = c.stop.side, bits = [];
-    if (al != null && Math.abs(al) >= D / 8) bits.push(qd(al) + (al > 0 ? ' long' : ' short')); if (sd != null && Math.abs(sd) >= D / 8) bits.push(qd(sd) + ' off its line');
-    rest.unshift(bits.length ? bits.join(', ') : c.stop.off < D / 8 ? 'on the spot' : qd(c.stop.off) + ' from the spot'); }
-  const low = rest.length ? rest.map(x => x[0].toUpperCase() + x.slice(1)).join(' · ') : c.madeA && w.sure && (c.landed === 'green' || c.landed === 'yellow') ? 'Good stroke' : w.sure ? 'Stroke as planned' : '';
+// After the shot, big and short (V4.1, owner Dec 27 20:15-20:17: "nobody can read" quarter diamonds and percentages; say
+// "way too hard", "a little soft", like a coach would, concise and brief): the pot, then the speed from how far the cue ball
+// really went against the plan's way (c.compare.travel), then the position. Said 2.3 s after the shot, once late calls are in.
+function touchWord(q) { return q == null ? null : q >= 1.6 ? 'Way too hard' : q >= 1.2 ? 'A little too hard' : q > 0.83 ? 'Good speed' : q > 0.6 ? 'A little soft' : 'Way too soft'; }
+function coachSay(c) {
+  if (!c || A.mode !== 'coach' || A.stest || c.shot === 'safety') return;
+  const cut = c.fit && c.fit.cut, q = c.compare ? c.compare.travel : null, tw = c.madeA || cut ? touchWord(q) : null;
+  const top = !c.madeA ? ['Missed' + (cut === 'overcut' ? ': hit it fuller' : cut === 'undercut' ? ': hit it thinner' : ''), 'no'] : c.landed === 'green' ? ['Good shape', 'ok'] : c.landed === 'yellow' ? ['Shape, just', 'mid'] : c.landed === 'out' ? ['Made, no shape', 'out'] : ['Made', 'ok'];
+  const low = tw ? tw + (q >= 1.2 ? ': softer next time' : q <= 0.83 ? ': a bit more stroke' : '') : '';
   const el = $('#coachSay'); if (!el) return; el.className = top[1]; el.innerHTML = '<b>' + top[0] + '</b>' + (low ? '<span>' + low + '</span>' : ''); el.hidden = false;
-  clearTimeout(CO.sayT); CO.sayT = setTimeout(() => { el.hidden = true; }, 5500);
-  toast('The stroke: ' + (w.words.join(', ') || (w.sure ? 'as planned' : 'not read clearly')), 5500);
+  clearTimeout(CO.sayT); CO.sayT = setTimeout(() => { el.hidden = true; }, 5000);
 }
 // a ball found in late (V3.25: Nov 17 22:50 had five planned balls found in late, each first said "outside the zone"): the
 // shot's coaching row made, and where the cue ball stopped graded
@@ -1928,7 +2010,10 @@ function drawCoach1(c, S2, F) {
   }
   // the perfect spot: a ball-sized ring with a dot (V3.18: the middle of the zone's good stretch, where a little long or short
   // still leaves the cue ball good)
-  const tg = p.target || p.spot;
+  // (V4.1: the ring is where the planned stroke sends the cue ball, p.path.p. It was p.target, the middle of the zone, which on
+  // Dec 27 11:43 was 1 to 5 diamonds from where the stroke shown ends on 20 of 30 plans: the ring said one place and the
+  // path another, and after the shot "short" was measured to the ring)
+  const tg = p.path && p.path.p && p.path.pts && p.path.pts.length > 1 ? p.path.p : p.target || p.spot;
   if (tg) { const a = S2(A.cam.proj(tg[0], tg[1], A.P.R)), e = S2(A.cam.proj(tg[0] + A.P.R, tg[1], A.P.R)), r = Math.max(3, Math.abs(e[0] - a[0]));
     c.lineWidth = 3.5; c.strokeStyle = 'rgba(11,16,20,.45)'; c.beginPath(); c.arc(a[0], a[1], r, 0, Math.PI * 2); c.stroke(); c.lineWidth = 2; c.strokeStyle = 'rgba(244,241,232,.95)'; c.stroke();
     c.fillStyle = 'rgba(244,241,232,.95)'; c.beginPath(); c.arc(a[0], a[1], 2.2, 0, Math.PI * 2); c.fill(); }
@@ -1968,45 +2053,37 @@ function coachContact(st, dl) {
 }
 function coachWhy(pa, st, n) {
   if (!pa || !pa.why || pa.shot === 'safety') return '';
-  const D = A.P.L / 8, q = x => { const k = Math.round(x / D * 2) / 2; return k <= 0.25 ? 'a few inches' : (k === 0.5 ? 'half a diamond' : (k % 1 ? Math.floor(k) + '½' : k) + ' diamond' + (k > 1 ? 's' : '')); };
   const cb = (CO.balls && CO.balls.find(b => b.n === 0)) || (CO.plan && CO.plan.inHand && CO.plan.spot ? { x: CO.plan.spot[0], y: CO.plan.spot[1] } : null), dl = cb && pa.ghost ? Math.hypot(pa.ghost[0] - cb.x, pa.ghost[1] - cb.y) : 30, k = coachContact(st, dl);
-  const line = { stun: 'Stun: it leaves along the stun line', roll: 'Rolling: it leaves along the roll line', part: 'Part follow: between the stun and roll lines', draw: 'Draw: it pulls back off the stun line' }[k];
+  // (V4.1: short, and no distance: the distance is in the speed word, learned from the player's own shots)
+  const line = { stun: 'Stun: off the stun line', roll: 'Rolling: off the roll line', part: 'Between the stun and roll lines', draw: 'Draw: back off the stun line' }[k];
   const nx = CO.plan && CO.plan.B ? CO.plan.B.n : null, rails = pa.why.rails ? ', ' + pa.why.rails + ' cushion' + (pa.why.rails > 1 ? 's' : '') : '';
-  return line + rails + ', ' + q(pa.why.travel) + (nx != null && !pa.noShape ? (pa.why.crosses ? ', across the ' + nx + "'s line" : ', into the line for the ' + nx) : '');
+  return line + rails + (nx != null && !pa.noShape ? (pa.why.crosses ? ', across the ' + nx + "'s line" : ', into line for the ' + nx) : '');
 }
 function coachStroke(c, F, st, n, pa) {
-  // (V4.0, owner Dec 27: the tip drawing never looked bigger than about one tip: it was a small ball, 24 px. By the usual
-  // definition one tip is a tip's width, and the most a tip can go out without a miscue, half way to the edge, is about a
-  // tip and a half (Dr. Dave, FAQ "tips of english"); the planner's tips are the player's own, three of them to that
-  // limit. Now a bigger ball, a ring for each of the player's tips, the outer one dashed as the limit and said so under
-  // the ball, and the dot the size of a tip's chalk mark)
-  const R = 36, x = F.x + 20 + R, y = F.y + F.h - 30 - R - 40;
-  const shot = pa && pa.shot || 'pot', what = { pot: 'Pot the ' + n, bank: 'Bank the ' + n, kick: 'Kick at the ' + n + ' (1 rail)', kick2: 'Kick at the ' + n + ' (2 rails)', safety: 'Safety on the ' + n }[shot] || 'The ' + n;
-  const pw = powerWord(st), pow = pw + (ptScale() ? ' (yours)' : '');
-  const why = coachWhy(pa, st, n);
-  const mk = pa && pa.make != null ? pa.make : null, how = shot === 'safety' ? 'Leave them nothing easy' : mk == null ? '' : (mk >= 0.85 ? 'An easy pot' : mk >= 0.6 ? 'A fair pot' : 'A hard pot') + (pa.noShape ? '' : (pa.next || 0) >= 0.6 ? '' : ' · the zone is hard to reach from here');
-  const note = (st.cheat ? ' · cheat the pocket: hit it a little ' + st.cheat : pa && pa.tight && pa.tight.length ? ' · tight past the ' + pa.tight.join(' and the ') : '') + (bzGet() ? '' : ' · table not checked: run Table check');
-  // (the box as wide as its longest line: the reason line ran past it, Dec 27 check)
-  c.font = '600 13px system-ui, -apple-system, sans-serif'; const tw = Math.max(c.measureText(what + (st.jacked ? ' · cue raised, a ball behind' : '')).width, c.measureText(coachTipWords(st) + ' · ' + pow).width, why ? c.measureText(why).width * 0.86 : 0, c.measureText(how + note).width * 0.86);
-  const w = Math.min(F.w - 40, 2 * R + 34 + Math.max(300, tw)), h = 2 * R + 72;
-  c.fillStyle = 'rgba(11,16,20,.66)'; c.beginPath(); c.roundRect ? c.roundRect(x - R - 12, y - R - 12, w, h, 12) : c.rect(x - R - 12, y - R - 12, w, h); c.fill();
+  // (V4.0, owner Dec 27: the tip drawing never looked bigger than about one tip. By the usual definition one tip is a tip's
+  // width, and the most a tip can go out without a miscue, half way to the edge, is about a tip and a half (Dr. Dave, FAQ
+  // "tips of english"); the planner's tips are the player's own, three of them to that limit: a ring for each tip, the
+  // third dashed as the limit, the dot the size of a tip's chalk mark)
+  // (V4.1, owner Dec 27 20:17: "when the coaching is happening, it needs to be concise and brief": the shot, the stroke and
+  // one line of why; no percentages, legend or speed bars; a note only for a cheat, a tight ball or an unchecked table)
+  if (A.topOn && A.topBox) return coachStrokeCol(c, A.topBox, st, n, pa);
+  const R = 36, x = F.x + 20 + R, y = F.y + F.h - 24 - R;
+  const shot = pa && pa.shot || 'pot', what = { pot: 'Pot the ' + n, bank: 'Bank the ' + n, kick: 'Kick at the ' + n, kick2: 'Kick at the ' + n + ', 2 rails', safety: 'Safety on the ' + n }[shot] || 'The ' + n;
+  const stroke = coachTipWords(st) + ' · ' + powerWord(st), why = coachWhy(pa, st, n);
+  const note = st.jacked ? 'cue raised, a ball behind' : st.cheat ? 'cheat the pocket: hit it a little ' + st.cheat : pa && pa.tight && pa.tight.length ? 'tight past the ' + pa.tight.join(' and the ') : bzGet() ? '' : 'table not checked: run Table check';
+  c.font = '700 15px system-ui, -apple-system, sans-serif'; const tw = Math.max(c.measureText(what).width, c.measureText(stroke).width, why ? c.measureText(why).width * 0.8 : 0, note ? c.measureText(note).width * 0.75 : 0);
+  const w = Math.min(F.w - 40, 2 * R + 36 + tw), h = 2 * R + 24;
+  c.fillStyle = 'rgba(11,16,20,.72)'; c.beginPath(); c.roundRect ? c.roundRect(x - R - 12, y - R - 12, w, h, 14) : c.rect(x - R - 12, y - R - 12, w, h); c.fill();
   c.fillStyle = 'rgba(244,241,232,.95)'; c.beginPath(); c.arc(x, y, R, 0, Math.PI * 2); c.fill();
-  // (a faint ring each tip out from the middle, three tips being half the ball's radius, so "2 tips" can be read off the ball)
   c.strokeStyle = 'rgba(11,16,20,.25)'; c.lineWidth = 1; c.beginPath(); c.moveTo(x - R, y); c.lineTo(x + R, y); c.moveTo(x, y - R); c.lineTo(x, y + R); c.stroke();
-  for (let k = 1; k <= 3; k++) { c.beginPath(); c.arc(x, y, k * R / 6, 0, Math.PI * 2); c.setLineDash(k === 3 ? [3, 3] : []); c.strokeStyle = k === 3 ? 'rgba(208,58,47,.45)' : 'rgba(11,16,20,.2)'; c.stroke(); c.setLineDash([]);
-  }
+  for (let k = 1; k <= 3; k++) { c.beginPath(); c.arc(x, y, k * R / 6, 0, Math.PI * 2); c.setLineDash(k === 3 ? [3, 3] : []); c.strokeStyle = k === 3 ? 'rgba(208,58,47,.45)' : 'rgba(11,16,20,.2)'; c.stroke(); c.setLineDash([]); }
   const tv = st.tipsV != null ? st.tipsV : Math.round((st.tip || 0) / 0.17), tk = st.tips || 0;
   const tx = x + tk * R / 6, ty = y - tv * R / 6; c.fillStyle = 'rgba(40,90,200,.85)'; c.beginPath(); c.arc(tx, ty, Math.max(4, R * 0.15), 0, Math.PI * 2); c.fill(); c.strokeStyle = 'rgba(11,16,20,.6)'; c.lineWidth = 1; c.stroke();
-  const X = x + R + 10; c.textAlign = 'left'; c.textBaseline = 'middle';
-  c.font = '500 11px system-ui, -apple-system, sans-serif'; c.fillStyle = 'rgba(244,241,232,.85)'; if (why) c.fillText(why, X, y + 15);
-  c.font = '600 13px system-ui, -apple-system, sans-serif'; c.fillStyle = 'rgba(244,241,232,.97)'; c.fillText(what + (st.jacked ? ' · cue raised, a ball behind' : ''), X, y - 18);
-  c.font = '600 12px system-ui, -apple-system, sans-serif'; c.fillStyle = '#ffd27a'; c.fillText(coachTipWords(st) + ' · ' + pow, X, y - 1);
-  c.fillStyle = 'rgba(244,241,232,.65)'; c.fillText(how + note, X, y + 31);
-  const lv = st.speed ? st.power : [1, 3, 5][PT_LEVELS.indexOf(pw)] || 3; for (let i = 0; i < 6; i++) { c.fillStyle = i < lv ? 'rgba(89,214,232,.95)' : 'rgba(244,241,232,.18)'; c.fillRect(x - R + i * 8.4, y + R + 8, 6.6, 6); }
-  c.font = '500 10px system-ui, -apple-system, sans-serif'; c.fillStyle = 'rgba(244,241,232,.7)'; c.fillText('speed · rings: 1, 2, 3 of your tips; dashed = as far as a tip goes', x - R + 56, y + R + 11);
-  // the zone's colours and the lines, for reading them
-  const ly = y + R + 30; let lx = x - R; c.font = '500 10px system-ui, -apple-system, sans-serif';
-  for (const [col, t] of [['rgba(244,241,232,.95)', 'ideal line'], ['rgba(46,204,113,.95)', 'right side'], ['rgba(241,196,15,.95)', 'workable'], ['rgba(140,200,255,.95)', 'stun / roll lines'], ['rgba(244,241,232,.6)', 'where it ends up']]) { c.fillStyle = col; c.fillRect(lx, ly - 4, 9, 9); c.fillStyle = 'rgba(244,241,232,.8)'; c.fillText(t, lx + 12, ly + 1); lx += 12 + c.measureText(t).width + 10; }
+  const X = x + R + 14; c.textAlign = 'left'; c.textBaseline = 'middle';
+  c.font = '700 15px system-ui, -apple-system, sans-serif'; c.fillStyle = 'rgba(244,241,232,.97)'; c.fillText(what, X, y - 22);
+  c.font = '700 15px system-ui, -apple-system, sans-serif'; c.fillStyle = '#ffd27a'; c.fillText(stroke, X, y - 1);
+  c.font = '500 12px system-ui, -apple-system, sans-serif'; c.fillStyle = 'rgba(244,241,232,.85)'; if (why) c.fillText(why, X, y + 18);
+  if (note) { c.font = '500 11px system-ui, -apple-system, sans-serif'; c.fillStyle = 'rgba(255,210,122,.8)'; c.fillText(note, X, y + 34); }
 }
 // ---------- the stroke tests (V3.11 power; V3.14 soft, medium, hard; V3.15 spin and draw/follow) ----------
 // From the Menu in the Coaching test, the cue ball (and for the draw test one object ball) on the player's own table:
@@ -2030,20 +2107,33 @@ function stSave(k, v) { const d = stStore(); d[k] = v; try { localStorage.setIte
 // read back with sure speed and tip (fitStroke): the speed against the plan's, the follow or draw against the plan's, the
 // last 40 kept on the phone. The plan then uses the player's real stroke: the median ratio, pulled toward 1 while there
 // are few (n/(n+4)), only from 3 reads on. Nov 17 22:50: most strokes 1.1-1.4 times the plan's speed.
-const CAL_KEY = KEY + '.coachcal';
+// (Dec 27 review: a new key; the first one holds tip reads marked unsure, from before the fix in coachCalAdd)
+const CAL_KEY = KEY + '.coachcal2';
 function coachCal() { try { const a = JSON.parse(localStorage.getItem(CAL_KEY) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
 function coachCalAdd(rec, f) {
-  const st = rec && rec.c && rec.c.stroke; if (!f || !f.sure || !st || !(rec.plan.v > 0) || !(f.v > 0)) return;
-  const sg = st.sg > 0 ? st.sg : 1, tg = st.tg > 0 ? st.tg : 1, e = { t: Date.now(), v: +(f.v / (rec.plan.v / sg)).toFixed(3) };
-  if (Math.abs(rec.plan.b || 0) >= 0.1 && f.b != null) e.b = +(f.b / ((rec.plan.b || 0) / tg)).toFixed(3);
+  // (Dec 27 11:43 session: the fit's v is already the ratio to the plan's speed, not a speed, so every speed read came out
+  // near 0.01 and was thrown away; and f.sure is { speed, tip }, an object, so reads marked unsure were kept for the tip)
+  const st = rec && rec.c && rec.c.stroke, su = f && f.sure || {}; if (!f || !st || !su.tip) return;
+  const tg = st.tg > 0 ? st.tg : 1, e = { t: Date.now() };
+  // (V4.1: the speed is learned from where the cue ball went instead, coachTouchAdd; the read-back's speed rests on the same
+  // simulation, so it cannot tell a different stroke from the simulation being wrong)
+  if (su.tip && Math.abs(rec.plan.b || 0) >= 0.1 && f.b != null) e.b = +(f.b / ((rec.plan.b || 0) / tg)).toFixed(3);
+  if (e.b == null) return;
   const a = coachCal(); a.push(e); while (a.length > 40) a.shift(); try { localStorage.setItem(CAL_KEY, JSON.stringify(a)); } catch (x) { }
-  dbg('coach_cal', Object.assign({ n: rec.n }, e, coachGains()));
+  dbg('coach_cal', Object.assign({ n: rec.n, b: e.b }, coachGains()));
+}
+function coachTouchAdd(n, g, q) {
+  if (!(g > 0.2 && g < 5)) return; const a = coachCal(); a.push({ t: Date.now(), g: +g.toFixed(3), q: +q.toFixed(3) }); while (a.length > 40) a.shift();
+  try { localStorage.setItem(CAL_KEY, JSON.stringify(a)); } catch (x) { } dbg('coach_touch', Object.assign({ n, g: +g.toFixed(3), q: +q.toFixed(3) }, coachGains()));
 }
 function coachGains() {
   const a = coachCal(), med = xs => { const q = xs.slice().sort((x, y) => x - y), m = q.length >> 1; return q.length % 2 ? q[m] : (q[m - 1] + q[m]) / 2; };
   const g = xs => xs.length < 3 ? 1 : 1 + (Math.min(1.6, Math.max(0.6, med(xs))) - 1) * xs.length / (xs.length + 4);
-  const vs = a.map(e => e.v).filter(v => v > 0.3 && v < 3), bs = a.map(e => e.b).filter(v => v != null && v > -0.5 && v < 2.5);
-  return { speedGain: +g(vs).toFixed(3), tipGain: +g(bs).toFixed(3), nV: vs.length, nB: bs.length };
+  const bs = a.map(e => e.b).filter(v => v != null && v > -0.5 && v < 2.5);
+  // (V4.1: the speed is the touch learned from where the cue ball went, coachTouchAdd; from 2 shots, pulled toward the
+  // simulation's own by n/(n+3), so one odd shot moves the words a little and a run of them moves them a lot)
+  const gs = a.map(e => e.g).filter(v => v != null && v > 0.2 && v < 5), gm = gs.length < 2 ? 1 : Math.exp(Math.log(Math.min(2.5, Math.max(0.4, med(gs)))) * gs.length / (gs.length + 3));
+  return { speedGain: +gm.toFixed(3), tipGain: +g(bs).toFixed(3), nV: gs.length, nB: bs.length };
 }
 function coachOpts() {
   const o = {}, ps = ptScale(), st = stStore(); if (ps) o.speeds = [ps.soft, ps.medium, ps.hard];
@@ -2226,6 +2316,7 @@ function drawBalls(c, S2, F) {
   }
   for (const k of [...TAILV.keys()]) if (!PATH.has(k)) TAILV.delete(k);
   c.globalAlpha = 1; c.setLineDash([]); c.lineCap = 'butt'; c.lineJoin = 'miter';
+  if (A.topOn) { topBalls(c, items); return; }
   // (owner, Nov 3: no circle round the balls; the number small, on the ball itself, to the side only where balls are
   // bunched; in a drill only its two balls. A ball out of sight or about to be called in keeps a faint dashed outline.)
   if (A.drill && A.drill.st) { const st = A.drill.st, near = it => [st.O, st.C].some(p => p && Math.hypot(it.tx - p[0], it.ty - p[1]) < 8); for (let i = items.length - 1; i >= 0; i--) if (!near(items[i])) items.splice(i, 1); }

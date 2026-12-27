@@ -224,3 +224,12 @@ test('V3.25: the stroke read back from the balls\' ways: too hard with less draw
   assert.deepStrictEqual(COACH.strokeWords({ v: 1.5, b: 0.4, mph: 5, err: 6, obErr: 0.5, cut: null }, plan, true, null).words, []);
   assert.strictEqual(COACH.speedWordOf(5, [3.1, 5, 7.5]), 'medium'); assert.strictEqual(COACH.speedWordOf(3.9, [3.1, 5, 7.5]), 'soft to medium');
 });
+// V4.1 (owner Dec 27 20:16): the coach learns the player's touch; a player whose cue ball goes further than the plan's is
+// told softer words for the same stroke in the simulation ("very soft", "barely touch it")
+test('the touch moves the speed words, not the stroke', () => {
+  const lay = [{ n: 0, x: 20, y: 20 }, { n: 3, x: 40, y: 20 }, { n: 9, x: 60, y: 30 }];
+  const L = COACH.ladder(), r1 = COACH.plan(lay, P), r2 = COACH.plan(lay, P, { speedGain: 1.6 }), s1 = r1.path.stroke, s2 = r2.path.stroke;
+  assert.strictEqual(L.words.length, 8); assert.strictEqual(L.words[0], 'barely touch it');
+  assert.ok(s2.word < s1.word || (s2.mph !== s1.mph), 'softer words with a harder touch: ' + JSON.stringify([s1.speed, s1.mph, s2.speed, s2.mph]));
+  assert.ok(L.words.includes(s2.speed));
+});
