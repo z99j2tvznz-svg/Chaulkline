@@ -222,6 +222,32 @@
       "falseScratch": 0,
       "extraShots": 0,
       "note": "graphics chip all session (893 looks, about 5 a second); 1 to 8 only; two makes called about a second late"
+    },
+    {
+      "when": "Dec 27 11:39",
+      "app": "V4.0.0",
+      "spot": "side",
+      "racks": 1,
+      "shots": 16,
+      "found": 16,
+      "madeRight": 16,
+      "falseIn": 0,
+      "falseScratch": 0,
+      "extraShots": 0,
+      "note": "graphics chip; a full rack, 1 to 9, 9 makes; shot 14's 7 not seen going in and put in the near left corner (really the near right)"
+    },
+    {
+      "when": "Dec 27 11:43",
+      "app": "V4.0.0",
+      "spot": "side",
+      "racks": 1,
+      "shots": 20,
+      "found": 20,
+      "madeRight": 20,
+      "falseIn": 0,
+      "falseScratch": 0,
+      "extraShots": 2,
+      "note": "Coach me, the 1 to 9, 9 makes and a scratch; shots 8 and 19 were the cue ball moved back with the cue stick or the hand"
     }
   ],
   "notCounted": [
