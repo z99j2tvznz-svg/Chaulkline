@@ -6075,7 +6075,7 @@ function coachDone(id, r) {
   if (!r || r.error) { if (r && r.error) dbg('error', { m: 'coach ' + r.error.slice(0, 120), balls: CO.pending, opts: coachOpts() }); CO.plan = null; return; }
   CO.plan = r; CO.balls = CO.pending; CO.poly = null; $('#rejectBtn').hidden = A.mode !== 'coach';
   const cnt = { green: 0, red: 0, blocked: 0 }; if (r.cells) for (const v of r.cells) { if (v === 1) cnt.green++; else if (v === 3) cnt.red++; else if (v === 4) cnt.blocked++; }
-  dbg('coach_plan', { order: r.order, A: r.A, B: r.B, C: r.C, inHand: !!r.inHand, noShot: r.noShot || null, spot: r.spot && r.spot.map(r1), path: r.path ? { shot: r.path.shot, kind: r.path.kind, cut: r.path.cut, stroke: r.path.stroke || null, make: r.path.make, next: r.path.next, legal: r.path.legal, opp: r.path.opp, alt: r.path.alt || null, alts: r.path.alts || null, n: (r.path.pts || []).length, end: r.path.p && r.path.p.map(r1) } : null, route: r.route ? { kind: r.route.kind, s: r.route.s } : null, fan: r.zoneFan ? { g: r.zoneFan.g, y: r.zoneFan.y, phi: r.zoneFan.phi, s: r.zoneFan.s, onLine: r.zoneFan.onLine, r0: r.zoneFan.r0, r1: r.zoneFan.r1, rm: r.zoneFan.rm, q0: r.zoneFan.q0, qmax: r.zoneFan.qmax } : null, target: r.target ? r.target.map(r1) : null, tight: r.path && r.path.tight || null, thin: r.path ? r.path.fanThin : null, cells: cnt, ms: r.ms, balls: CO.balls });
+  dbg('coach_plan', { posSd: coachOpts().posSd, order: r.order, A: r.A, B: r.B, C: r.C, inHand: !!r.inHand, noShot: r.noShot || null, spot: r.spot && r.spot.map(r1), path: r.path ? { shot: r.path.shot, kind: r.path.kind, cut: r.path.cut, stroke: r.path.stroke || null, make: r.path.make, next: r.path.next, legal: r.path.legal, opp: r.path.opp, alt: r.path.alt || null, alts: r.path.alts || null, n: (r.path.pts || []).length, end: r.path.p && r.path.p.map(r1) } : null, route: r.route ? { kind: r.route.kind, s: r.route.s } : null, fan: r.zoneFan ? { g: r.zoneFan.g, y: r.zoneFan.y, phi: r.zoneFan.phi, s: r.zoneFan.s, onLine: r.zoneFan.onLine, r0: r.zoneFan.r0, r1: r.zoneFan.r1, rm: r.zoneFan.rm, q0: r.zoneFan.q0, qmax: r.zoneFan.qmax } : null, target: r.target ? r.target.map(r1) : null, tight: r.path && r.path.tight || null, thin: r.path ? r.path.fanThin : null, cells: cnt, ms: r.ms, balls: CO.balls });
 }
 // the player rejects the plan on the screen (owner, Nov 9: "this isn't realistic"): everything the plan was made from and a
 // picture of the table, for the review (was a ball or the table read wrong, or was the plan wrong); the next shot's row says so
@@ -6394,14 +6394,19 @@ function stSave(k, v) { const d = stStore(); d[k] = v; try { localStorage.setIte
 // read back with sure speed and tip (fitStroke): the speed against the plan's, the follow or draw against the plan's, the
 // last 40 kept on the phone. The plan then uses the player's real stroke: the median ratio, pulled toward 1 while there
 // are few (n/(n+4)), only from 3 reads on. Nov 17 22:50: most strokes 1.1-1.4 times the plan's speed.
-const CAL_KEY = KEY + '.coachcal';
+// (Dec 27 review: a new key; the first one holds tip reads marked unsure, from before the fix in coachCalAdd)
+const CAL_KEY = KEY + '.coachcal2';
 function coachCal() { try { const a = JSON.parse(localStorage.getItem(CAL_KEY) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
 function coachCalAdd(rec, f) {
-  const st = rec && rec.c && rec.c.stroke; if (!f || !f.sure || !st || !(rec.plan.v > 0) || !(f.v > 0)) return;
-  const sg = st.sg > 0 ? st.sg : 1, tg = st.tg > 0 ? st.tg : 1, e = { t: Date.now(), v: +(f.v / (rec.plan.v / sg)).toFixed(3) };
-  if (Math.abs(rec.plan.b || 0) >= 0.1 && f.b != null) e.b = +(f.b / ((rec.plan.b || 0) / tg)).toFixed(3);
+  // (Dec 27 11:43 session: the fit's v is already the ratio to the plan's speed, not a speed, so every speed read came out
+  // near 0.01 and was thrown away; and f.sure is { speed, tip }, an object, so reads marked unsure were kept for the tip)
+  const st = rec && rec.c && rec.c.stroke, su = f && f.sure || {}; if (!f || !st || !(f.v > 0) || !(su.speed || su.tip)) return;
+  const sg = st.sg > 0 ? st.sg : 1, tg = st.tg > 0 ? st.tg : 1, e = { t: Date.now() };
+  if (su.speed) e.v = +(f.v * sg).toFixed(3);
+  if (su.tip && Math.abs(rec.plan.b || 0) >= 0.1 && f.b != null) e.b = +(f.b / ((rec.plan.b || 0) / tg)).toFixed(3);
+  if (e.v == null && e.b == null) return;
   const a = coachCal(); a.push(e); while (a.length > 40) a.shift(); try { localStorage.setItem(CAL_KEY, JSON.stringify(a)); } catch (x) { }
-  dbg('coach_cal', Object.assign({ n: rec.n }, e, coachGains()));
+  dbg('coach_cal', Object.assign({ n: rec.n, v: e.v, b: e.b }, coachGains()));
 }
 function coachGains() {
   const a = coachCal(), med = xs => { const q = xs.slice().sort((x, y) => x - y), m = q.length >> 1; return q.length % 2 ? q[m] : (q[m - 1] + q[m]) / 2; };
