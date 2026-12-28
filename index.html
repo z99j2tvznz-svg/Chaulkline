@@ -186,6 +186,17 @@ details.card > .card { margin-top: 10px; padding: 10px 0 0; background: none; bo
       <div class="lbl" style="margin:10px 0 8px">Table size</div><div class="seg" id="segFt"></div>
       <div class="lbl" style="margin:12px 0 8px">Ball finder runs on</div><div class="seg" id="segEng"></div><div class="lbl" id="engHint" style="margin-top:8px"></div>
     </details>
+    <div class="card glass"><h2>New in V4.5: the review coaches only what needs it</h2><ul>
+      <li>In the review every shot gets a mark: ★ a really good shot, ✓ fine (the coach's shot or one about as good, or the right idea that didn't come off), ! worth a look. The top says how many are worth a look, so you can go straight to those. All shots are still there to tap.</li>
+      <li>Tonight's one thing: the review picks the one habit that cost you most this session (missing on the thin side, missing on the thick side, speed running past the plan, coming up short, losing shape after the pot, or shot choice) and gives its worst shots to tap. Only when it happened at least twice.</li>
+      <li>Two questions now, not one: the coach's shot, then the position it leaves. "Makes sense" on the shot no longer reads as agreeing with the leave.</li>
+      <li>"The way I played it": the coach asks why, with choices built from that shot (an easier angle on the next ball, a stroke you trust more, staying clear of other balls, better for the ball after, saw it differently, feel), and you can add your own words. All of it goes in the debug file for me to check against the shots.</li>
+      <li>A plan that needs a near-perfect hit, when an easier pot was nearly as good, is marked worth a look, with the easier one named in the review.</li>
+      <li>After the 9 goes in, ball moves are the rack being set up, not shots, until the table has been still for 3 seconds. You can re-rack straight away.</li>
+      <li>In Coach me the screen no longer shows the tracking details (named, unsure, timings). They still go in the debug file.</li>
+      <li>Your cue laid on the table is looked for only in Live coach now. It also takes a thicker line (the cue and its shadow from a low camera) and saves a small picture when it turns one down, so I can see why.</li>
+    </ul></div>
+    <details class="card glass"><summary><h2 style="display:inline">Earlier versions</h2></summary>
     <div class="card glass"><h2>New in V4.4: the coach's judgment, and Coaching review</h2><ul>
       <li>The shot is named the way players say it, by what the cue ball does when it gets to the ball: stun, stun-follow, rolling ball, follow, stun-draw or draw. Then how to hit it: "Rolling ball: center", "Draw: 2 tips low".</li>
       <li>No more follow that can't happen. On a long soft shot extra top wears off before the hit and it is just a rolling ball, so the coach says that. Follow and draw are only asked for when they still work at the hit.</li>
@@ -198,7 +209,6 @@ details.card > .card { margin-top: 10px; padding: 10px 0 0; background: none; bo
       <li>In the review of a shot: how hard the pot and the position were, what you did against the coach's shot, Watch the coach's shot (it plays out on the drawing), Set it up (the balls' places in diamonds, to shoot it again in Coach me), and Flag for simulation review.</li>
       <li>Fixed: your cue laid on the table was not found (the picture used was too small, and the cushion edge was taken for a cue). It now looks in the full picture, away from the cushions, for something as thick as a cue.</li>
     </ul></div>
-    <details class="card glass"><summary><h2 style="display:inline">Earlier versions</h2></summary>
     <div class="card glass"><h2>New in V4.3: the coach picks shots more like a player</h2><ul>
       <li>Side pockets count properly now. Near head-on a side pocket is easier than a corner, and the coach plays for it. Before, it treated every side pocket as harder than a corner and closed it at a modest angle.</li>
       <li>A ball close to the cue ball is a shot now. Before, when the cue ball was within a couple of inches of where it needed to be, the coach thought there was no shot and called a kick.</li>
@@ -4517,7 +4527,7 @@ const COACH = coachFactory(typeof simulate !== 'undefined' ? simulate : typeof m
 // Watch: find the table, then every look runs the ball finder on the table strip, maps the balls to table inches and
 // hands them to the tracker (src/track.js), which keeps each ball's name and calls the shots. The screen shows what the
 // tracker knows; a tap on a ball renames it. Everything is written to the debug log for Save debug.
-const VERSION = 'V4.4.0';
+const VERSION = 'V4.5.0';
 const $ = s => document.querySelector(s);
 const KEY = 'chalkline.v3', BASE = new URL('./', location.href).href;
 const BALLCOL = ['#f4f1e8', '#e8c11d', '#2a52c9', '#d03a2f', '#6a3fa0', '#e8782a', '#1f8a4c', '#8c2433', '#16181b', '#e8c11d', '#2a52c9', '#d03a2f', '#6a3fa0', '#e8782a', '#1f8a4c', '#8c2433'];
@@ -4845,6 +4855,7 @@ async function start(mode) {
   // page kept the one from before that: Nov 9 21:33, the power test session went home and its log never came along)
   if (A.sess && DBG.ev.length) dbgPersist(); try { PREV = JSON.parse(localStorage.getItem(KEY + '.dbg') || 'null'); } catch (e) { }
   DBG.t0 = Date.now(); DBG.ev = []; DBG.looks = []; DBG.drop = 0; A.pics.clear(); A.taps = []; A.nShots = 0; A.looks = 0;
+  A.rackOver = false; A.rackStill = 0; A.rackBreak = false;
   A.P = makeP(A.ft); A.tk = makeTracker(A.P, Object.assign(TK_OPTS(A.mode), { stance: stanceAt, shallow: shallowGet() })); A.sess = { t0: Date.now(), sid: DBG.t0, version: VERSION, ft: A.ft, mode: A.mode, game: A.mode === 'play' ? (A.game || 9) : null, shots: [], rack: 1, rackOpen: false }; $('#rackBtn').hidden = A.mode !== 'play'; $('#rejectBtn').hidden = true; A.strokeCheck = false; A.drill = null; $('#drillTag').hidden = true; A.sess.drillTries = []; A.handsN = 0; A.handsT = 0; A.drillReadyOf = new Map(); A.drillStOf = new Map();
   STORE.begin(DBG.t0, { t0: DBG.t0, version: VERSION, ft: A.ft }); WATCH.nClips = 0; A.diaFit = null; A.ballZ = ballZ();
   $('#home').hidden = true; $('#sum').hidden = true; $('#cam').hidden = false; A.phase = 'boot'; A.frozen = false; A.findN = 0; A.live = true; setStatus('Starting the camera…');
@@ -5240,11 +5251,17 @@ function onShotEnd(sh) {
     if (!A.drillReadyOf.get(sh.n) || nudge) { row1.notShot = 'setup'; dbg('drill_setup_move', { n: sh.n, ready: A.drillReadyOf.get(sh.n), far: r1(far) }); }
   }
   const dt = (A.sess.drillTries || []).find(x => x.n === sh.n); if (dt) row1.drill = dt;
-  if (A.mode === 'coach' && !A.stest) coachShotEnd(sh, row, row1);
+  // V4.5 (owner, Dec 28 00:19: "once the 9-ball is potted ... I'm moving them, getting the next set out ... to keep it
+  // moving"): in Coach me, after the 9 drops, ball moves are the rack being set up, not shots, until the table has been still
+  // for 3 s with the cue ball and a ball on it (rackCheck)
+  if (A.mode === 'coach' && A.rackOver) { row1.notShot = 'rack'; dbg('rack_move', { n: sh.n }); }
+  else if (A.mode === 'coach' && A.rackBreak) { A.rackBreak = false; row1.brk = true; dbg('rack_break', { n: sh.n }); }
+  else if (A.mode === 'coach' && !A.stest) coachShotEnd(sh, row, row1);
+  if (A.mode === 'coach' && !A.rackOver && (row.made.some(m => m.num === 9) || (row.made.length && !A.tk.balls().some(b => b.num != null && b.num > 0)))) { A.rackOver = true; A.rackStill = 0; dbg('rack_over', { n: sh.n }); }
   const inTest = !!A.stest; if (inTest) stShot(sh, row);
   // (V3.28: while a ball of this shot is out of sight and not yet settled, the line waits for it, up to 2 s, so it is said
   // once and right instead of "nothing in" then "the 4 went in too" a second later: Dec 26 19:59, shots 5 and 7)
-  if (row1.notShot !== 'setup' && !dt && !inTest && !A.drill && !A.bu) { if (lateOpen(sh)) A.toastWait = { n: sh.n, sh, row: row1, until: performance.now() + 2000 }; else shotToast(row1); } // (V3.22: a drill says Made or Missed itself, after the late check; Nov 16 18:11 it said "nothing in" first) // (a stroke test says its own words) // (a drill shot scored early has said its result already)
+  if (row1.notShot !== 'setup' && row1.notShot !== 'rack' && !dt && !inTest && !A.drill && !A.bu) { if (lateOpen(sh)) A.toastWait = { n: sh.n, sh, row: row1, until: performance.now() + 2000 }; else shotToast(row1); } // (V3.22: a drill says Made or Missed itself, after the late check; Nov 16 18:11 it said "nothing in" first) // (a stroke test says its own words) // (a drill shot scored early has said its result already)
   if (A.sess.shots.length % 3 === 0) { A.lastSess = A.sess; save(); }
 }
 // the shot's line (no tap to correct it: owner, Nov 3, no buttons while playing; what the app gets wrong is found in the
@@ -5422,12 +5439,19 @@ const dbgOnceT = {}; function dbgOnce(k, ms, d) { const t = Date.now(); if (dbgO
 // ---------- status ----------
 function setStatus(t, sub) { const s = $('#status'); s.innerHTML = '<span>' + t + '</span>' + (sub ? '<small>' + sub + '</small>' : '') + '<div id="down"></div>'; renderDown(); }
 function renderDown() { const d = $('#down'); if (!d || !A.tk) return; d.innerHTML = A.tk.S.gone.length ? A.tk.S.gone.map(n => '<span>' + (n === 0 ? 'cue' : n) + ' in</span>').join('') : ''; }
+function rackCheck(tk, b) {
+  if (!A.rackOver) return; const now = performance.now(), ok = tk.S.phase !== 'shot' && tk.S.phase !== 'hands' && b.some(x => x.num === 0) && b.some(x => x.num != null && x.num > 0);
+  if (!ok) { A.rackStill = 0; return; } if (!A.rackStill) A.rackStill = now; if (now - A.rackStill > 3000) { A.rackOver = false; A.rackBreak = true; dbg('rack_ready', { balls: b.length }); }
+}
 function statusRun() {
-  const tk = A.tk, b = tk.balls(), sure = b.filter(x => x.num != null && x.sure).length, uns = b.filter(x => x.num != null && !x.sure).length, none = b.filter(x => x.num == null).length, hid = b.filter(x => x.state === 'hidden').length;
+  const tk = A.tk, b = tk.balls(); try { rackCheck(tk, b); } catch (e) { }
+  const sure = b.filter(x => x.num != null && x.sure).length, uns = b.filter(x => x.num != null && !x.sure).length, none = b.filter(x => x.num == null).length, hid = b.filter(x => x.state === 'hidden').length;
   const ms = A.timing.length ? Math.round(A.timing.reduce((a, x) => a + x, 0) / A.timing.length) : 0;
   const head = tk.S.phase === 'shot' ? 'Shot ' + tk.S.shot.n + ' · rolling…' : tk.S.phase === 'hands' ? 'Hands on the table…' : b.length ? 'Ready · ' + b.length + ' ball' + (b.length === 1 ? '' : 's') : 'Put the balls on the table';
   const sub = [sure ? sure + ' named' : '', uns ? uns + ' unsure' : '', none ? none + ' not named yet' : '', hid ? hid + ' hidden' : '', ms ? ms + ' ms a look' + (DET.ep === 'webgpu' ? ' (graphics chip)' : ' (' + DET.threads() + ' core' + (DET.threads() > 1 ? 's' : '') + ')') : ''].filter(Boolean).join(' · ');
   if (STEADY.lost) { setStatus('The phone moved too far to follow', 'Set it back, or Menu, then Find the table again'); return; }
+  // (V4.5, owner Dec 28: the tracking details are for the debug file, not the player, in Coach me)
+  if (A.mode === 'coach') { setStatus(A.rackOver ? 'Racking: the next shot counts once the table is still' : head, ''); return; }
   setStatus(head, sub + (none && tk.S.phase !== 'shot' ? ' · tap a ball to name it' : ''));
 }
 
@@ -5471,7 +5495,7 @@ function watchStart() {
 const CUEL = { f: 0, hist: [], show: null, err: 0, cv: null, ctx: null, key: '', mask: null, t: 0, n: 0, ms: 0 };
 function cueLieSetup() {
   const q = A.quad, xs = q.map(p => p[0]), ys = q.map(p => p[1]), x0 = Math.max(0, Math.min(...xs) - 4), x1 = Math.min(A.W, Math.max(...xs) + 4), y0 = Math.max(0, Math.min(...ys) - 4), y1 = Math.min(A.H, Math.max(...ys) + 4);
-  const w = Math.min(960, Math.round(x1 - x0)), k = w / (x1 - x0), h = Math.max(16, Math.round((y1 - y0) * k)), key = [x0, y0, x1, y1, w].map(Math.round).join(',');
+  const w = Math.min(960, Math.round(x1 - x0)), k = w / (x1 - x0), h = Math.max(16, Math.round((y1 - y0) * k)), key = [x0, y0, x1, y1].map(v => Math.round(v / 6)).join(',') + ',' + w;
   if (CUEL.key === key && CUEL.mask) return; CUEL.key = key; CUEL.box = [x0, y0, x1 - x0, y1 - y0]; CUEL.w = w; CUEL.h = h; CUEL.k = k;
   if (!CUEL.cv) CUEL.cv = document.createElement('canvas'); CUEL.cv.width = w; CUEL.cv.height = h; CUEL.ctx = CUEL.cv.getContext('2d', { willReadFrequently: true });
   // the cloth at least 2 in in from the cushions (every second pixel each way), and the size of an inch in this picture
@@ -5504,7 +5528,12 @@ function cueLie(t) {
   if (best[2] < 18 * pxIn) return keep();
   const run = along.slice(best[3], best[4]), mid = run.map(q => q[1]).sort((p, q) => p - q)[run.length >> 1], spread = run.map(q => Math.abs(q[1] - mid)).sort((p, q) => p - q)[Math.floor(run.length * 0.9)], thick = 2 * spread / pxIn;
   let side = 0; for (let j = 0; j < n; j++) { const u = -xs[j] * s0 + ys[j] * c; if (u < best[0] || u > best[1]) continue; const dd = Math.abs(xs[j] * c + ys[j] * s0 - rho - mid); if (dd > tol + 0.5 * pxIn && dd <= tol + 3 * pxIn) side++; }
-  if (thick < 0.3 || thick > 1.6 || side > 0.5 * run.length) { dbgOnce('cue_lie_no', 4000, { len: +(best[2] / pxIn).toFixed(1), thick: +thick.toFixed(2), side, run: run.length }); return keep(); }
+  // (V4.5: Dec 27 15:47 and 15:59, a low camera close behind the player, 7 px an inch: the cue was found 5 times, 19 to 32 in
+  // long and 1.4 to 1.6 in thick with its shadow, and turned down each time for what was beside it. Now up to 2.2 in thick
+  // and beside it up to one and a half times the line's own pixels; each one turned down keeps a small picture, up to 6)
+  if (thick < 0.3 || thick > 2.2 || side > 1.5 * run.length) { dbgOnce('cue_lie_no', 4000, { len: +(best[2] / pxIn).toFixed(1), thick: +thick.toFixed(2), side, run: run.length });
+    if ((CUEL.pics = (CUEL.pics || 0)) < 6 && performance.now() - (CUEL.picT || 0) > 8000) { CUEL.pics++; CUEL.picT = performance.now(); try { const k0 = CUEL.pics; CUEL.cv.toBlob(bl => { if (bl) bl.arrayBuffer().then(ab => setPic('cue-no-' + k0 + '.jpg', new Uint8Array(ab))); }, 'image/jpeg', 0.7); } catch (e) { } }
+    return keep(); }
   const pt = u => [(rho + mid) * c - u * s0, (rho + mid) * s0 + u * c], toT = p => A.cam.unproj(box[0] + p[0] / k, box[1] + p[1] / k, 0.6);
   const e0 = toT(pt(best[0])), e1 = toT(pt(best[1])); if (![...e0, ...e1].every(Number.isFinite)) return keep();
   CUEL.hist.push({ t, a: e0, b: e1 }); keep();
@@ -5539,7 +5568,7 @@ function watchFrame() {
   for (const c of W.clips) if (!c.done && t <= c.until && (A.strokeCheck || W.fc % 2 === 0)) c.frames.push(fr);
   for (const c of W.clips) if (!c.done && t > c.until) clipEnd(c);
   W.clips = W.clips.filter(c => !c.done);
-  if (A.mode === 'coach' && (A.view === 'top' || A.coachStyle === 'review') && performance.now() - CUEL.t > 500) { CUEL.t = performance.now(); try { cueLie(t); } catch (e) { if (!CUEL.err) { CUEL.err = 1; dbg('error', { m: 'cue lie ' + String(e && e.message || e).slice(0, 120) }); } } }
+  if (A.mode === 'coach' && A.view === 'top' && A.coachStyle !== 'review' && performance.now() - CUEL.t > 500) { CUEL.t = performance.now(); try { cueLie(t); } catch (e) { if (!CUEL.err) { CUEL.err = 1; dbg('error', { m: 'cue lie ' + String(e && e.message || e).slice(0, 120) }); } } }
   try { strokeFrame(img, t); } catch (e) { if (!STK.err) { STK.err = 1; dbg('error', { m: 'stroke ' + String(e && e.message || e).slice(0, 120) }); } }
   try { folFrame(img, t0 / 1000); } catch (e) { if (!FOL.err) { FOL.err = 1; dbg('error', { m: 'follow ' + String(e && e.message || e).slice(0, 120) }); } }
   W.n++; W.ms += performance.now() - t0; W.nc += fr.nc; W.ch += fr.ch;
@@ -6400,6 +6429,8 @@ function coachLayout() {
   return out;
 }
 function coachLook() {
+  // (V4.5: no plan while the rack is being set up, nor for the break that follows it)
+  if (A.rackOver || A.rackBreak) return;
   const tk = A.tk; if (tk.S.phase !== 'still' || tk.balls().some(b => b.state === 'moving' || b.state === 'pending')) return;
   const bs = coachLayout(); if (!bs) return;
   // plan again only when the set of balls changed or one moved more than 1.2 in from where the plan had it (Nov 9, 19:32:
@@ -7400,7 +7431,11 @@ function renderReview(sess, live) {
   $('#sumRepeats').innerHTML = RV.reps.map((g, i) => { const mk = g.filter(REVIEW.scored).length; return '<button class="srow sbtn" data-g="' + i + '"><b>' + g[0].n + '–' + g[g.length - 1].n + '</b><span>' + g.length + ' tries · ' + (mk ? 'made ' + mk + ' (' + g.map((x, k) => REVIEW.scored(x) ? k + 1 : null).filter(x => x).map(k => k + (k === 1 ? 'st' : k === 2 ? 'nd' : k === 3 ? 'rd' : 'th')).join(', ') + ')' : 'not made') + '</span><i>›</i></button>'; }).join('');
   for (const b of $('#sumRepeats').querySelectorAll('.sbtn')) b.onclick = () => openGroup(+b.dataset.g);
   // (setting up a drill: kept in the debug file, not listed)
-  $('#sumList').innerHTML = (sess.mode === 'coach' && sh.some(x => x.coach && x.coach.rv) ? '<div class="lbl" style="margin-bottom:6px">Tap a shot: the coach\'s plan in gold next to what you did, and why.</div>' : '') + (sh.length ? sh.map((s, i) => s.notShot === 'setup' ? '' : '<button class="srow sbtn' + (s.notShot ? ' nots' : '') + '" data-i="' + i + '"><b>' + s.n + '</b><span>' + shotWords(s) + '</span><i>›</i></button>').join('') : '<div class="lbl">No shots.</div>');
+  const cr = sess.mode === 'coach' && sh.some(x => x.coach && x.coach.rv), hb = cr ? coachHabit(sh) : null, nLook = cr ? sh.filter(x => { const m = coachMark(x); return m && m.k === 'look'; }).length : 0;
+  $('#sumList').innerHTML = (cr ? '<div class="card glass" style="margin-bottom:8px">' + (hb ? '<b>Tonight\'s one thing</b><div class="lbl">' + hb.text + '</div><div class="row">' + hb.ex.map(i => '<button class="btn" data-ex="' + i + '">Shot ' + sh[i].n + '</button>').join('') + '</div>' : '<b>Tonight\'s one thing</b><div class="lbl">Nothing stood out twice. Good session.</div>') +
+      '<div class="lbl" style="margin-top:6px">' + (nLook ? nLook + ' shot' + (nLook > 1 ? 's' : '') + ' worth a look (!). ' : 'No shots that need coaching. ') + '★ really good, ✓ fine. Tap any shot.</div></div>' : '') +
+    (sh.length ? sh.map((s, i) => s.notShot === 'setup' ? '' : (() => { const m = cr ? coachMark(s) : null; return '<button class="srow sbtn' + (s.notShot ? ' nots' : '') + '" data-i="' + i + '"><b>' + s.n + '</b><span>' + (m ? '<em style="font-style:normal;color:' + (m.k === 'look' ? '#ffb84d' : m.k === 'star' ? '#ffd27a' : '#9fe0a8') + '">' + MARK_ICON[m.k] + '</em> ' : '') + shotWords(s) + '</span><i>›</i></button>'; })()).join('') : '<div class="lbl">No shots.</div>');
+  for (const b of $('#sumList').querySelectorAll('[data-ex]')) b.onclick = () => openShot(+b.dataset.ex);
   for (const b of $('#sumList').querySelectorAll('.sbtn')) b.onclick = () => openShot(+b.dataset.i);
   $('#sumDbg').hidden = !live; $('#sumAgain').hidden = !live;
 }
@@ -7495,18 +7530,36 @@ function coachReview(s) {
   const how = !c.madeA ? (c.tried === 'plan' ? (c.fit && c.fit.cut === 'overcut' ? 'Hit it a little fuller next time.' : c.fit && c.fit.cut === 'undercut' ? 'Hit it a little thinner next time.' : 'The pot was missed; the plan stands.') : '')
     : c.landed === 'green' || c.landed === 'yellow' ? 'Shape on the next ball.' + (tw && tw !== 'Good speed' ? ' ' + tw + '.' : '')
     : c.landed === 'out' ? 'No shape: ' + (tw && tw !== 'Good speed' ? tw.toLowerCase() + '; ' : '') + 'the gold ring is where the coach\'s stroke stops.' : '';
-  const fb = c.fb, chips = [['pot', 'I wanted an easier pot'], ['shape', 'I wanted simpler shape'], ['stroke', 'That stroke is hard for me'], ['see', 'The table looked different to me'], ['mistake', 'I meant the coach\'s shot, I mis-hit it']];
-  const said = (fb ? (fb === 'ok' ? 'You said: makes sense.' : 'You said: ' + esc((chips.find(x => x[0] === fb) || [0, fb])[1]).toLowerCase() + '.') : '') + (c.flag ? ' Flagged for a simulation review.' : '');
-  el.innerHTML = '<h3>The coach</h3><div class="lbl" style="color:#ffd27a">' + esc(plan) + '</div>' + (rating ? '<div class="lbl">' + esc(rating) + '</div>' : '') + (rv.why ? '<div class="lbl">Why: ' + esc(rv.why) + '</div>' : '') +
+  // V4.5 (owner, Dec 28 00:19: "makes sense" meant the stroke held up, not the position it left): two questions, the shot
+  // and the position; "the way I played it" asks why, its choices ordered by what the shot showed, and takes his own words
+  const mk = coachMark(s), mkLine = mk ? { star: '★ A really good shot.', ok: '✓ Nothing to coach here.', mishit: '✓ Right idea, ' + mk.why + '.', look: '! Worth a look: ' + mk.why + '.' }[mk.k] : '';
+  const nx = rv.B != null ? 'the ' + rv.B : 'the next ball';
+  const whyMine = [].concat(c.madeA && (c.landed === 'green' || c.landed === 'yellow') ? [['angle', 'The angle on ' + nx + ' looked easier from there']] : [],
+    /[23] tips/.test(rv.words || '') ? [['trust', 'A stroke I trust more']] : [], [['clear', 'To stay clear of other balls'], ['after', 'Better for the ball after'], ['see', 'I saw the pocket or the angle differently'], ['feel', 'Honestly, feel']]);
+  const seen = new Set(), WM = whyMine.filter(x => !seen.has(x[0]) && seen.add(x[0]));
+  const shotQ = [['easier', 'An easier pot'], ['mine', 'The way I played it'], ['stroke', 'That stroke is hard for me'], ['see', 'The table looked different to me']];
+  const posQ = [['angle', 'An easier angle on ' + nx], ['after', 'Better for the ball after'], ['clear', 'Less risk of balls in the way'], ['middle', 'Nearer the middle of the table']];
+  const lab = (L, k) => (L.find(x => x[0] === k) || [0, k])[1];
+  const said = [c.fbShot ? 'The shot: ' + (c.fbShot === 'ok' ? 'makes sense' : lab(shotQ, c.fbShot).toLowerCase()) + (c.fbWhy ? ' (' + lab(WM, c.fbWhy).toLowerCase() + ')' : '') + '.' : '', c.fbPos ? 'The position: ' + (c.fbPos === 'ok' ? 'makes sense' : lab(posQ, c.fbPos).toLowerCase()) + '.' : '', c.fbText ? 'Your words: "' + esc(c.fbText) + '"' : '', c.flag ? 'Flagged for a simulation review.' : ''].filter(Boolean).join(' ');
+  const btns = (L, q) => L.map(x => '<button class="btn" data-q="' + q + '" data-k="' + x[0] + '">' + esc(x[1]) + '</button>').join('');
+  const ask = !c.fbShot ? '<div class="lbl" style="margin-top:8px">The coach\'s shot</div><div class="row"><button class="btn" data-q="shot" data-k="ok">Makes sense</button><button class="btn" data-q="shot" data-k="other">I\'d play another shot</button></div><div class="row" data-more="shot" hidden>' + btns(shotQ, 'shot') + '</div>'
+    : c.fbShot === 'mine' && !c.fbWhy ? '<div class="lbl" style="margin-top:8px">Why your way?</div><div class="row">' + btns(WM, 'why') + '</div>'
+    : rv.B != null && !c.fbPos ? '<div class="lbl" style="margin-top:8px">The position it leaves on ' + nx + '</div><div class="row"><button class="btn" data-q="pos" data-k="ok">Makes sense</button><button class="btn" data-q="pos" data-k="other">I\'d leave it elsewhere</button></div><div class="row" data-more="pos" hidden>' + btns(posQ, 'pos') + '</div>' : '';
+  const words = (c.fbShot && c.fbShot !== 'ok') || (c.fbPos && c.fbPos !== 'ok') ? (c.fbText ? '' : '<div class="row" style="margin-top:6px"><input id="cfText" maxlength="200" style="flex:1;min-width:0;font:inherit;padding:8px;border-radius:8px;border:1px solid #555;background:#111;color:#eee" placeholder="In your own words (optional)"><button class="btn" data-q="text">Save</button></div>') : '';
+  el.innerHTML = '<h3>The coach</h3>' + (mkLine ? '<div class="lbl" style="color:' + (mk.k === 'look' ? '#ffb84d' : '#9fe0a8') + '"><b>' + esc(mkLine) + '</b></div>' : '') + '<div class="lbl" style="color:#ffd27a">' + esc(plan) + '</div>' + (rating ? '<div class="lbl">' + esc(rating) + '</div>' : '') + (rv.why ? '<div class="lbl">Why: ' + esc(rv.why) + '</div>' : '') +
     '<div class="lbl" style="margin-top:6px"><b>' + esc(again + (did ? did + '. ' : '') + you) + '.</b> ' + esc(how) + (cmp ? ' ' + esc(cmp) : '') + '</div>' +
-    '<div class="row" style="margin-top:8px">' + (rv.sim ? '<button class="btn" data-cv="watch">Watch the coach\'s shot</button>' : '') + '<button class="btn" data-cv="setup">Set it up</button></div><div class="lbl" id="cvSetup" hidden></div>' +
-    (said ? '<div class="lbl" style="margin-top:6px">' + said + '</div>' : '') +
-    (fb && c.flag ? '' : '<div class="row" style="margin-top:8px">' + (fb ? '' : '<button class="btn" data-cf="ok">Makes sense</button><button class="btn" data-cf="other">I\'d play it another way</button>') + (c.flag ? '' : '<button class="btn" data-cf="sim">Flag for simulation review</button>') + '</div><div class="row" id="cfWhy" hidden>' + chips.map(x => '<button class="btn" data-cf="' + x[0] + '">' + x[1] + '</button>').join('') + '</div>');
+    '<div class="row" style="margin-top:8px">' + (rv.sim ? '<button class="btn" data-cv="watch">Watch the coach\'s shot</button>' : '') + '<button class="btn" data-cv="setup">Set it up</button>' + (c.flag ? '' : '<button class="btn" data-q="flag">Flag for simulation review</button>') + '</div><div class="lbl" id="cvSetup" hidden></div>' +
+    (said ? '<div class="lbl" style="margin-top:6px">' + said + '</div>' : '') + ask + words;
   el.hidden = false;
-  for (const b of el.querySelectorAll('[data-cf]')) b.onclick = () => {
-    const k = b.dataset.cf; if (k === 'other') { $('#cfWhy').hidden = false; return; }
-    if (k === 'sim') c.flag = true; else c.fb = k; dbg(k === 'sim' ? 'coach_flag' : 'coach_feedback', { n: s.n, sid: RV.sess.sid, k, An: c.An, plan: c.plan && c.plan.A, made: c.madeA, pocket: c.pocketA, tried: c.tried || null, rv: k === 'sim' ? rv : undefined, cueAt: c.cueAt, paths: k === 'sim' ? s.paths : undefined });
-    try { dbgPersist(); save(); } catch (e) { } coachReview(s);
+  const log = (q, k, extra) => { dbg(q === 'flag' ? 'coach_flag' : 'coach_feedback', Object.assign({ n: s.n, sid: RV.sess.sid, q, k, An: c.An, plan: c.plan && c.plan.A, made: c.madeA, pocket: c.pocketA, tried: c.tried || null, mark: mk && mk.k, cueAt: c.cueAt }, extra || {})); try { dbgPersist(); save(); } catch (e) { } coachReview(s); };
+  for (const b of el.querySelectorAll('[data-q]')) b.onclick = () => {
+    const q = b.dataset.q, k = b.dataset.k;
+    if (k === 'other') { const m = el.querySelector('[data-more="' + q + '"]'); if (m) m.hidden = false; return; }
+    if (q === 'shot') { c.fbShot = k; c.fb = k; return log(q, k); }
+    if (q === 'why') { c.fbWhy = k; return log(q, k); }
+    if (q === 'pos') { c.fbPos = k; return log(q, k); }
+    if (q === 'text') { const t = ($('#cfText').value || '').trim().slice(0, 200); if (!t) return; c.fbText = t; return log(q, 'text', { text: t }); }
+    if (q === 'flag') { c.flag = true; return log('flag', 'sim', { rv, paths: s.paths }); }
   };
   const bw = el.querySelector('[data-cv="watch"]'); if (bw) bw.onclick = () => coachWatch(s, ft);
   el.querySelector('[data-cv="setup"]').onclick = () => {
@@ -7533,6 +7586,43 @@ function coachWatch(s, ft) {
     if (t <= T + 0.5) requestAnimationFrame(step);
   };
   requestAnimationFrame(step); dbg('coach_watch', { n: s.n });
+}
+
+// V4.5 (owner, Dec 28 00:19: "when the coaching is really working, it really should only show up the shots that need
+// coaching"): a mark for each coached shot. ★ a hard shot pulled off; ✓ the coach's shot or one about as good; ✓ right idea,
+// mis-hit (the coach's shot, missed or no shape, when it did not need a near-perfect hit); ! worth a look (another shot
+// rated clearly below the coach's, his own way it had not weighed, or a plan that needed a near-perfect hit). The marks
+// rest on the coach's own scores, so they only flag clear gaps (85% of its best), not close calls.
+function coachMark(s) {
+  const c = s.coach; if (!c || !c.rv || s.notShot) return null; const rv = c.rv, al = rv.alts || [], top = al[0], shape = c.landed === 'green' || c.landed === 'yellow';
+  if (c.tried === 'other') {
+    const a = c.otherPocket != null ? al.find(x => x.pocket === c.otherPocket && x.kind === 'pot') : null;
+    if (a && top && a.value >= 0.85 * top.value) return { k: c.madeA && shape && a.make < 0.65 ? 'star' : 'ok' };
+    if (a) return { k: 'look', why: 'your shot was rated clearly below the coach\'s' };
+    return { k: 'look', why: 'your own way, one the coach had not weighed: tell it why' };
+  }
+  if (c.madeA && shape) return { k: (rv.make != null && rv.make < 0.65) || (rv.next != null && rv.next < 0.45) ? 'star' : 'ok' };
+  if (c.madeA) return rv.next != null && rv.next < 0.45 ? { k: 'look', why: 'the position needed a near-perfect hit' } : { k: 'mishit', why: 'the speed was off' };
+  if (c.madeA === false || !c.madeA) { const ez = al.find(x => x.kind === 'pot' && rv.make != null && x.make >= rv.make + 0.2 && top && x.value >= 0.8 * top.value);
+    return rv.make != null && rv.make < 0.6 && ez ? { k: 'look', why: 'a hard pot, and an easier one was nearly as good' + (ez.pocket != null ? ': the ' + ((makeP((RV.sess && RV.sess.ft) || 7).pocketNames || [])[ez.pocket] || 'other pocket') : '') } : { k: 'mishit', why: 'missed' }; }
+  return null;
+}
+const MARK_ICON = { star: '★', ok: '✓', mishit: '✓', look: '!' };
+// V4.5 (brainstorm, owner Dec 27 23:46): one thing per session, the costliest habit, with its three worst examples. From
+// the coached shots: misses read as undercut or overcut (the read-back), speed past or short of the plan on the coach's
+// shot made (the cue ball's travel against the plan's), shape lost after making the coach's shot, and shot choices
+// marked worth a look. A miss costs a ball, lost shape a little less; the habit needs 2 shots or more.
+function coachHabit(sh) {
+  const H = { under: [], over: [], hard: [], soft: [], shape: [], choice: [] };
+  sh.forEach((s, i) => { const c = s.coach; if (!c || s.notShot) return; const q = c.compare && c.compare.travel, cut = c.fit && c.fit.cut;
+    if (!c.madeA && cut === 'undercut') H.under.push([i, 1]); if (!c.madeA && cut === 'overcut') H.over.push([i, 1]);
+    if (c.madeA && c.tried !== 'other' && q > 0.15 && q < 6) { if (q >= 1.3) H.hard.push([i, q]); if (q <= 0.75) H.soft.push([i, 1 / q]); }
+    if (c.madeA && c.tried !== 'other' && c.landed === 'out') H.shape.push([i, (c.stop && c.stop.off) || 1]);
+    const m = coachMark(s); if (m && m.k === 'look' && c.tried === 'other') H.choice.push([i, 1]); });
+  const W = { under: 1, over: 1, hard: 0.6, soft: 0.6, shape: 0.6, choice: 0.8 }, T = { over: 'Misses on the thin side (overcut): hit them a little fuller.', under: 'Misses on the thick side (undercut): hit them a little thinner.',
+    hard: 'Speed ran hard: the cue ball went past the plan. Soften the touch.', soft: 'Speed came up short of the plan. A little more pace.', shape: 'Made the ball, lost the shape: watch the speed on the coach\'s stroke.', choice: 'Shot choice: other shots the coach rates clearly lower.' };
+  let best = null; for (const k of Object.keys(H)) { const n = H[k].length; if (n < 2) continue; const v = n * W[k]; if (!best || v > best.v) best = { k, v, n, ex: H[k].slice().sort((a, b) => b[1] - a[1]).slice(0, 3).map(x => x[0]) }; }
+  return best ? Object.assign(best, { text: T[best.k] }) : null;
 }
 
 </script>

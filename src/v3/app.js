@@ -2,7 +2,7 @@
 // Watch: find the table, then every look runs the ball finder on the table strip, maps the balls to table inches and
 // hands them to the tracker (src/track.js), which keeps each ball's name and calls the shots. The screen shows what the
 // tracker knows; a tap on a ball renames it. Everything is written to the debug log for Save debug.
-const VERSION = 'V4.4.0';
+const VERSION = 'V4.5.0';
 const $ = s => document.querySelector(s);
 const KEY = 'chalkline.v3', BASE = new URL('./', location.href).href;
 const BALLCOL = ['#f4f1e8', '#e8c11d', '#2a52c9', '#d03a2f', '#6a3fa0', '#e8782a', '#1f8a4c', '#8c2433', '#16181b', '#e8c11d', '#2a52c9', '#d03a2f', '#6a3fa0', '#e8782a', '#1f8a4c', '#8c2433'];
@@ -330,6 +330,7 @@ async function start(mode) {
   // page kept the one from before that: Nov 9 21:33, the power test session went home and its log never came along)
   if (A.sess && DBG.ev.length) dbgPersist(); try { PREV = JSON.parse(localStorage.getItem(KEY + '.dbg') || 'null'); } catch (e) { }
   DBG.t0 = Date.now(); DBG.ev = []; DBG.looks = []; DBG.drop = 0; A.pics.clear(); A.taps = []; A.nShots = 0; A.looks = 0;
+  A.rackOver = false; A.rackStill = 0; A.rackBreak = false;
   A.P = makeP(A.ft); A.tk = makeTracker(A.P, Object.assign(TK_OPTS(A.mode), { stance: stanceAt, shallow: shallowGet() })); A.sess = { t0: Date.now(), sid: DBG.t0, version: VERSION, ft: A.ft, mode: A.mode, game: A.mode === 'play' ? (A.game || 9) : null, shots: [], rack: 1, rackOpen: false }; $('#rackBtn').hidden = A.mode !== 'play'; $('#rejectBtn').hidden = true; A.strokeCheck = false; A.drill = null; $('#drillTag').hidden = true; A.sess.drillTries = []; A.handsN = 0; A.handsT = 0; A.drillReadyOf = new Map(); A.drillStOf = new Map();
   STORE.begin(DBG.t0, { t0: DBG.t0, version: VERSION, ft: A.ft }); WATCH.nClips = 0; A.diaFit = null; A.ballZ = ballZ();
   $('#home').hidden = true; $('#sum').hidden = true; $('#cam').hidden = false; A.phase = 'boot'; A.frozen = false; A.findN = 0; A.live = true; setStatus('Starting the camera…');
@@ -725,11 +726,17 @@ function onShotEnd(sh) {
     if (!A.drillReadyOf.get(sh.n) || nudge) { row1.notShot = 'setup'; dbg('drill_setup_move', { n: sh.n, ready: A.drillReadyOf.get(sh.n), far: r1(far) }); }
   }
   const dt = (A.sess.drillTries || []).find(x => x.n === sh.n); if (dt) row1.drill = dt;
-  if (A.mode === 'coach' && !A.stest) coachShotEnd(sh, row, row1);
+  // V4.5 (owner, Dec 28 00:19: "once the 9-ball is potted ... I'm moving them, getting the next set out ... to keep it
+  // moving"): in Coach me, after the 9 drops, ball moves are the rack being set up, not shots, until the table has been still
+  // for 3 s with the cue ball and a ball on it (rackCheck)
+  if (A.mode === 'coach' && A.rackOver) { row1.notShot = 'rack'; dbg('rack_move', { n: sh.n }); }
+  else if (A.mode === 'coach' && A.rackBreak) { A.rackBreak = false; row1.brk = true; dbg('rack_break', { n: sh.n }); }
+  else if (A.mode === 'coach' && !A.stest) coachShotEnd(sh, row, row1);
+  if (A.mode === 'coach' && !A.rackOver && (row.made.some(m => m.num === 9) || (row.made.length && !A.tk.balls().some(b => b.num != null && b.num > 0)))) { A.rackOver = true; A.rackStill = 0; dbg('rack_over', { n: sh.n }); }
   const inTest = !!A.stest; if (inTest) stShot(sh, row);
   // (V3.28: while a ball of this shot is out of sight and not yet settled, the line waits for it, up to 2 s, so it is said
   // once and right instead of "nothing in" then "the 4 went in too" a second later: Dec 26 19:59, shots 5 and 7)
-  if (row1.notShot !== 'setup' && !dt && !inTest && !A.drill && !A.bu) { if (lateOpen(sh)) A.toastWait = { n: sh.n, sh, row: row1, until: performance.now() + 2000 }; else shotToast(row1); } // (V3.22: a drill says Made or Missed itself, after the late check; Nov 16 18:11 it said "nothing in" first) // (a stroke test says its own words) // (a drill shot scored early has said its result already)
+  if (row1.notShot !== 'setup' && row1.notShot !== 'rack' && !dt && !inTest && !A.drill && !A.bu) { if (lateOpen(sh)) A.toastWait = { n: sh.n, sh, row: row1, until: performance.now() + 2000 }; else shotToast(row1); } // (V3.22: a drill says Made or Missed itself, after the late check; Nov 16 18:11 it said "nothing in" first) // (a stroke test says its own words) // (a drill shot scored early has said its result already)
   if (A.sess.shots.length % 3 === 0) { A.lastSess = A.sess; save(); }
 }
 // the shot's line (no tap to correct it: owner, Nov 3, no buttons while playing; what the app gets wrong is found in the
@@ -907,12 +914,19 @@ const dbgOnceT = {}; function dbgOnce(k, ms, d) { const t = Date.now(); if (dbgO
 // ---------- status ----------
 function setStatus(t, sub) { const s = $('#status'); s.innerHTML = '<span>' + t + '</span>' + (sub ? '<small>' + sub + '</small>' : '') + '<div id="down"></div>'; renderDown(); }
 function renderDown() { const d = $('#down'); if (!d || !A.tk) return; d.innerHTML = A.tk.S.gone.length ? A.tk.S.gone.map(n => '<span>' + (n === 0 ? 'cue' : n) + ' in</span>').join('') : ''; }
+function rackCheck(tk, b) {
+  if (!A.rackOver) return; const now = performance.now(), ok = tk.S.phase !== 'shot' && tk.S.phase !== 'hands' && b.some(x => x.num === 0) && b.some(x => x.num != null && x.num > 0);
+  if (!ok) { A.rackStill = 0; return; } if (!A.rackStill) A.rackStill = now; if (now - A.rackStill > 3000) { A.rackOver = false; A.rackBreak = true; dbg('rack_ready', { balls: b.length }); }
+}
 function statusRun() {
-  const tk = A.tk, b = tk.balls(), sure = b.filter(x => x.num != null && x.sure).length, uns = b.filter(x => x.num != null && !x.sure).length, none = b.filter(x => x.num == null).length, hid = b.filter(x => x.state === 'hidden').length;
+  const tk = A.tk, b = tk.balls(); try { rackCheck(tk, b); } catch (e) { }
+  const sure = b.filter(x => x.num != null && x.sure).length, uns = b.filter(x => x.num != null && !x.sure).length, none = b.filter(x => x.num == null).length, hid = b.filter(x => x.state === 'hidden').length;
   const ms = A.timing.length ? Math.round(A.timing.reduce((a, x) => a + x, 0) / A.timing.length) : 0;
   const head = tk.S.phase === 'shot' ? 'Shot ' + tk.S.shot.n + ' · rolling…' : tk.S.phase === 'hands' ? 'Hands on the table…' : b.length ? 'Ready · ' + b.length + ' ball' + (b.length === 1 ? '' : 's') : 'Put the balls on the table';
   const sub = [sure ? sure + ' named' : '', uns ? uns + ' unsure' : '', none ? none + ' not named yet' : '', hid ? hid + ' hidden' : '', ms ? ms + ' ms a look' + (DET.ep === 'webgpu' ? ' (graphics chip)' : ' (' + DET.threads() + ' core' + (DET.threads() > 1 ? 's' : '') + ')') : ''].filter(Boolean).join(' · ');
   if (STEADY.lost) { setStatus('The phone moved too far to follow', 'Set it back, or Menu, then Find the table again'); return; }
+  // (V4.5, owner Dec 28: the tracking details are for the debug file, not the player, in Coach me)
+  if (A.mode === 'coach') { setStatus(A.rackOver ? 'Racking: the next shot counts once the table is still' : head, ''); return; }
   setStatus(head, sub + (none && tk.S.phase !== 'shot' ? ' · tap a ball to name it' : ''));
 }
 
@@ -956,7 +970,7 @@ function watchStart() {
 const CUEL = { f: 0, hist: [], show: null, err: 0, cv: null, ctx: null, key: '', mask: null, t: 0, n: 0, ms: 0 };
 function cueLieSetup() {
   const q = A.quad, xs = q.map(p => p[0]), ys = q.map(p => p[1]), x0 = Math.max(0, Math.min(...xs) - 4), x1 = Math.min(A.W, Math.max(...xs) + 4), y0 = Math.max(0, Math.min(...ys) - 4), y1 = Math.min(A.H, Math.max(...ys) + 4);
-  const w = Math.min(960, Math.round(x1 - x0)), k = w / (x1 - x0), h = Math.max(16, Math.round((y1 - y0) * k)), key = [x0, y0, x1, y1, w].map(Math.round).join(',');
+  const w = Math.min(960, Math.round(x1 - x0)), k = w / (x1 - x0), h = Math.max(16, Math.round((y1 - y0) * k)), key = [x0, y0, x1, y1].map(v => Math.round(v / 6)).join(',') + ',' + w;
   if (CUEL.key === key && CUEL.mask) return; CUEL.key = key; CUEL.box = [x0, y0, x1 - x0, y1 - y0]; CUEL.w = w; CUEL.h = h; CUEL.k = k;
   if (!CUEL.cv) CUEL.cv = document.createElement('canvas'); CUEL.cv.width = w; CUEL.cv.height = h; CUEL.ctx = CUEL.cv.getContext('2d', { willReadFrequently: true });
   // the cloth at least 2 in in from the cushions (every second pixel each way), and the size of an inch in this picture
@@ -989,7 +1003,12 @@ function cueLie(t) {
   if (best[2] < 18 * pxIn) return keep();
   const run = along.slice(best[3], best[4]), mid = run.map(q => q[1]).sort((p, q) => p - q)[run.length >> 1], spread = run.map(q => Math.abs(q[1] - mid)).sort((p, q) => p - q)[Math.floor(run.length * 0.9)], thick = 2 * spread / pxIn;
   let side = 0; for (let j = 0; j < n; j++) { const u = -xs[j] * s0 + ys[j] * c; if (u < best[0] || u > best[1]) continue; const dd = Math.abs(xs[j] * c + ys[j] * s0 - rho - mid); if (dd > tol + 0.5 * pxIn && dd <= tol + 3 * pxIn) side++; }
-  if (thick < 0.3 || thick > 1.6 || side > 0.5 * run.length) { dbgOnce('cue_lie_no', 4000, { len: +(best[2] / pxIn).toFixed(1), thick: +thick.toFixed(2), side, run: run.length }); return keep(); }
+  // (V4.5: Dec 27 15:47 and 15:59, a low camera close behind the player, 7 px an inch: the cue was found 5 times, 19 to 32 in
+  // long and 1.4 to 1.6 in thick with its shadow, and turned down each time for what was beside it. Now up to 2.2 in thick
+  // and beside it up to one and a half times the line's own pixels; each one turned down keeps a small picture, up to 6)
+  if (thick < 0.3 || thick > 2.2 || side > 1.5 * run.length) { dbgOnce('cue_lie_no', 4000, { len: +(best[2] / pxIn).toFixed(1), thick: +thick.toFixed(2), side, run: run.length });
+    if ((CUEL.pics = (CUEL.pics || 0)) < 6 && performance.now() - (CUEL.picT || 0) > 8000) { CUEL.pics++; CUEL.picT = performance.now(); try { const k0 = CUEL.pics; CUEL.cv.toBlob(bl => { if (bl) bl.arrayBuffer().then(ab => setPic('cue-no-' + k0 + '.jpg', new Uint8Array(ab))); }, 'image/jpeg', 0.7); } catch (e) { } }
+    return keep(); }
   const pt = u => [(rho + mid) * c - u * s0, (rho + mid) * s0 + u * c], toT = p => A.cam.unproj(box[0] + p[0] / k, box[1] + p[1] / k, 0.6);
   const e0 = toT(pt(best[0])), e1 = toT(pt(best[1])); if (![...e0, ...e1].every(Number.isFinite)) return keep();
   CUEL.hist.push({ t, a: e0, b: e1 }); keep();
@@ -1024,7 +1043,7 @@ function watchFrame() {
   for (const c of W.clips) if (!c.done && t <= c.until && (A.strokeCheck || W.fc % 2 === 0)) c.frames.push(fr);
   for (const c of W.clips) if (!c.done && t > c.until) clipEnd(c);
   W.clips = W.clips.filter(c => !c.done);
-  if (A.mode === 'coach' && (A.view === 'top' || A.coachStyle === 'review') && performance.now() - CUEL.t > 500) { CUEL.t = performance.now(); try { cueLie(t); } catch (e) { if (!CUEL.err) { CUEL.err = 1; dbg('error', { m: 'cue lie ' + String(e && e.message || e).slice(0, 120) }); } } }
+  if (A.mode === 'coach' && A.view === 'top' && A.coachStyle !== 'review' && performance.now() - CUEL.t > 500) { CUEL.t = performance.now(); try { cueLie(t); } catch (e) { if (!CUEL.err) { CUEL.err = 1; dbg('error', { m: 'cue lie ' + String(e && e.message || e).slice(0, 120) }); } } }
   try { strokeFrame(img, t); } catch (e) { if (!STK.err) { STK.err = 1; dbg('error', { m: 'stroke ' + String(e && e.message || e).slice(0, 120) }); } }
   try { folFrame(img, t0 / 1000); } catch (e) { if (!FOL.err) { FOL.err = 1; dbg('error', { m: 'follow ' + String(e && e.message || e).slice(0, 120) }); } }
   W.n++; W.ms += performance.now() - t0; W.nc += fr.nc; W.ch += fr.ch;
@@ -1885,6 +1904,8 @@ function coachLayout() {
   return out;
 }
 function coachLook() {
+  // (V4.5: no plan while the rack is being set up, nor for the break that follows it)
+  if (A.rackOver || A.rackBreak) return;
   const tk = A.tk; if (tk.S.phase !== 'still' || tk.balls().some(b => b.state === 'moving' || b.state === 'pending')) return;
   const bs = coachLayout(); if (!bs) return;
   // plan again only when the set of balls changed or one moved more than 1.2 in from where the plan had it (Nov 9, 19:32:

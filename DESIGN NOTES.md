@@ -2524,3 +2524,30 @@ From the owner's notes of Dec 27 22:32 to 23:15 (sessions 13:35 and 14:36) and h
   were the near cushion's edge. Now from the video at 960 px wide, twice a second, the cloth 2 in in from the cushions, 120
   directions, an 18 in run 0.3 to 1.6 in thick with little beside it, 3 finds in 1.2 s. Logs cue_lie_setup, cue_lie,
   cue_lie_no. Not yet seen on a real table.
+
+## V4.5.0 (Dec 28): the review coaches only what needs it
+
+Owner, Dec 28 00:10-00:19, on V4.4.0 (sessions 15:47 and 15:59): likes Coaching review; "Makes sense" meant the stroke,
+not the leave; the review should show only shots that need coaching; tracking details off his screen; re-racks at once.
+- coachMark(s) in review.js, from the coach's own scores (rv.make, rv.next, rv.alts) and what happened (c.tried, c.madeA,
+  c.landed): star = made with shape on a hard pot (make < 0.65) or hard position (next < 0.45), or his own shot rated
+  within 85% and made with shape on a hard pot; ok = the coach's shot or one within 85%; mishit = the coach's shot,
+  missed or no shape, not needing a near-perfect hit; look = another pot below 85%, his own way not among the coach's
+  candidates, made with lost shape where next < 0.45, or a missed pot under 0.6 where a pot at least 0.2 easier was
+  within 80% of the best. Thresholds are the coach's own numbers, so they flag clear gaps only until the cloth applies.
+- coachHabit(shots): the costliest habit, at least 2 shots: misses overcut / undercut (c.fit.cut), the coach's shot
+  made with the cue ball travel ratio >= 1.3 (hard) or <= 0.75 (soft) (c.compare.travel), the coach's shot made with
+  shape lost, another shot marked look. Weights 1 / 0.6 / 0.8. The 3 worst examples are buttons to the shot.
+- Answers split: the shot (makes sense / easier pot / the way I played it / stroke too hard for me / saw it
+  differently), "the way I played it" asks why (angle on the next ball offered first when he made it with shape; a
+  stroke I trust when the plan asked 2 or 3 tips), then the position (makes sense / easier angle / ball after / less
+  risk of balls in the way / nearer the middle), optional words up to 200 characters. All logged as coach_feedback with
+  q, k, mark; nothing changes the planner (the coach is not led by the player, owner Dec 27 22:32).
+- Re-rack: in Coach me, once the 9 drops (or the last numbered ball), shots are notShot 'rack' (not said, not coached)
+  until the table is still for 3 s with the cue ball and a numbered ball on it (rackCheck in statusRun; rack_over,
+  rack_move, rack_ready logs). The next shot is the break: no plan, not coached (rack_break). Reset with each session.
+- Coach me status line: only the head ("Ready", "Shot n rolling"), no counts, timings or engine.
+- Cue finder: Live coach only (not Coaching review, which never draws it). Thick up to 2.2 in, beside up to 1.5 x the
+  line's pixels (15:47 / 15:59: found 5 times, 19-32 in, 1.4-1.6 in thick, turned down for side 544-1082 vs run
+  362-435). Up to 6 crops of turned-down finds saved (cue-no-N.jpg, 8 s apart). The setup key rounds the crop box to
+  6 px (15:47 rebuilt it 15 times for 1 px moves).

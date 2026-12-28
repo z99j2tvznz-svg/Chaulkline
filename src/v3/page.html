@@ -179,6 +179,17 @@ details.card > .card { margin-top: 10px; padding: 10px 0 0; background: none; bo
       <div class="lbl" style="margin:10px 0 8px">Table size</div><div class="seg" id="segFt"></div>
       <div class="lbl" style="margin:12px 0 8px">Ball finder runs on</div><div class="seg" id="segEng"></div><div class="lbl" id="engHint" style="margin-top:8px"></div>
     </details>
+    <div class="card glass"><h2>New in V4.5: the review coaches only what needs it</h2><ul>
+      <li>In the review every shot gets a mark: ★ a really good shot, ✓ fine (the coach's shot or one about as good, or the right idea that didn't come off), ! worth a look. The top says how many are worth a look, so you can go straight to those. All shots are still there to tap.</li>
+      <li>Tonight's one thing: the review picks the one habit that cost you most this session (missing on the thin side, missing on the thick side, speed running past the plan, coming up short, losing shape after the pot, or shot choice) and gives its worst shots to tap. Only when it happened at least twice.</li>
+      <li>Two questions now, not one: the coach's shot, then the position it leaves. "Makes sense" on the shot no longer reads as agreeing with the leave.</li>
+      <li>"The way I played it": the coach asks why, with choices built from that shot (an easier angle on the next ball, a stroke you trust more, staying clear of other balls, better for the ball after, saw it differently, feel), and you can add your own words. All of it goes in the debug file for me to check against the shots.</li>
+      <li>A plan that needs a near-perfect hit, when an easier pot was nearly as good, is marked worth a look, with the easier one named in the review.</li>
+      <li>After the 9 goes in, ball moves are the rack being set up, not shots, until the table has been still for 3 seconds. You can re-rack straight away.</li>
+      <li>In Coach me the screen no longer shows the tracking details (named, unsure, timings). They still go in the debug file.</li>
+      <li>Your cue laid on the table is looked for only in Live coach now. It also takes a thicker line (the cue and its shadow from a low camera) and saves a small picture when it turns one down, so I can see why.</li>
+    </ul></div>
+    <details class="card glass"><summary><h2 style="display:inline">Earlier versions</h2></summary>
     <div class="card glass"><h2>New in V4.4: the coach's judgment, and Coaching review</h2><ul>
       <li>The shot is named the way players say it, by what the cue ball does when it gets to the ball: stun, stun-follow, rolling ball, follow, stun-draw or draw. Then how to hit it: "Rolling ball: center", "Draw: 2 tips low".</li>
       <li>No more follow that can't happen. On a long soft shot extra top wears off before the hit and it is just a rolling ball, so the coach says that. Follow and draw are only asked for when they still work at the hit.</li>
@@ -191,7 +202,6 @@ details.card > .card { margin-top: 10px; padding: 10px 0 0; background: none; bo
       <li>In the review of a shot: how hard the pot and the position were, what you did against the coach's shot, Watch the coach's shot (it plays out on the drawing), Set it up (the balls' places in diamonds, to shoot it again in Coach me), and Flag for simulation review.</li>
       <li>Fixed: your cue laid on the table was not found (the picture used was too small, and the cushion edge was taken for a cue). It now looks in the full picture, away from the cushions, for something as thick as a cue.</li>
     </ul></div>
-    <details class="card glass"><summary><h2 style="display:inline">Earlier versions</h2></summary>
     <div class="card glass"><h2>New in V4.3: the coach picks shots more like a player</h2><ul>
       <li>Side pockets count properly now. Near head-on a side pocket is easier than a corner, and the coach plays for it. Before, it treated every side pocket as harder than a corner and closed it at a modest angle.</li>
       <li>A ball close to the cue ball is a shot now. Before, when the cue ball was within a couple of inches of where it needed to be, the coach thought there was no shot and called a kick.</li>
