@@ -81,6 +81,13 @@ test('the review screens in the page: the last session from home, a shot from ab
         balls: [[0, 20, 10], [1, 60, 9], [5, 40, 30]], sim: { ang: Math.atan2(9 - 10, 57.75 - 20), v: 60, a: 0, b: 0, railMu: 0.25, rollDec: 3, cushionRoll: 0.6, pocketSpeed: 0.012 } } }; renderReview(v.A.lastSess, false); });
     // V4.5: the marks in the list, how many are worth a look, and tonight's one thing (none: lost shape once only)
     const sl = await page.textContent('#sumList'); assert.match(sl, /1 shot worth a look/); assert.match(sl, /Nothing stood out twice/); assert.match(sl, /! /);
+    // V4.6: your game across sessions: speed tendency, least predictable stroke, miss side, a less steady night
+    assert.match(sl, /Your game.*Your profile builds as you play/s);
+    const pw = await page.evaluate(() => { const v = window.__v3, KEY = 'chalkline.v3', mk = (i, sp) => ({ sid: 'p' + i, t0: i, n: 8, miss: 2, over: 2, under: 0, trav: [1.3, 1.35, 1.4, 1.3 + sp, 1.4 - sp / 2], by: { draw: [1.9, 0.7, 1.6, 0.8], 'rolling ball': [1.3, 1.32, 1.3, 1.31] }, habit: { k: 'over', n: 2 } });
+      localStorage.setItem(KEY + '.profile', JSON.stringify([mk(1, 0.02), mk(2, 0.03), mk(3, 0.02)]));
+      const sess = { sid: 'now', mode: 'coach', shots: [0, 1, 2, 3, 4].map(n => ({ n, coach: { madeA: true, tried: 'plan', compare: { travel: [0.6, 2.4, 1, 3, 0.5][n] }, rv: { words: 'Draw: 1 tip low' } } })) };
+      const r = profWords(sess); localStorage.removeItem(KEY + '.profile'); return r.lines.join(' | '); });
+    assert.match(pw, /further than you mean/); assert.match(pw, /Least predictable stroke: draw/); assert.match(pw, /mostly on the thin side/); assert.match(pw, /less steady than usual/);
     await page.click('#sumList .sbtn[data-i="1"]'); await page.waitForSelector('#svCoach:not([hidden])');
     assert.match(await page.textContent('#svCoach'), /! Worth a look: the position needed a near-perfect hit/);
     assert.ok(await page.locator('#svTable svg polyline[stroke="#ffd27a"]').count() === 1, 'the planned way in gold');

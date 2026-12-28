@@ -2551,3 +2551,15 @@ not the leave; the review should show only shots that need coaching; tracking de
   line's pixels (15:47 / 15:59: found 5 times, 19-32 in, 1.4-1.6 in thick, turned down for side 544-1082 vs run
   362-435). Up to 6 crops of turned-down finds saved (cue-no-N.jpg, 8 s apart). The setup key rounds the crop box to
   6 px (15:47 rebuilt it 15 times for 1 px moves).
+
+## V4.6.0 (Dec 28): your game across sessions, and three ways in
+
+- Profile (review.js profSave/profWords, KEY.profile, last 40 coached sessions of 3+ coached shots, saved when the live
+  review opens): per session the cue ball travel ratio on the coach's shot made, by shot name (rv.words before ':'),
+  misses overcut/undercut on the coach's shot, the habit and its count. Shown as "Your game" in the review: speed
+  tendency (median ratio >= 1.25 long, <= 0.8 short, 6+ samples), least and most predictable stroke (4+ samples each,
+  ranked by log-spread + |log median|), miss side (4+ misses, 2:1), steadiness (tonight's median absolute deviation of
+  log ratio against the median of earlier sessions', from 3 sessions: > 1.35x less steady, < 0.75x steadier), habit
+  fading (tonight's rate against the last 5 sessions: < 0.7x fading, > 1.3x more).
+- Play a rack reads "Just track my game"; the Coach me styles read "Show me how a pro plays it" (live) and "Make me
+  better" (review). Same engine.

@@ -171,7 +171,7 @@ details.card > .card { margin-top: 10px; padding: 10px 0 0; background: none; bo
     <button class="btn primary" id="updBtn" hidden></button>
     <div class="sect">At the table</div>
     <div class="go glass gox"><button class="gobtn" id="goBtn"><b>Play a rack</b><small>Made balls, scratches, the first ball hit and runs, called by themselves; a new rack is found by itself.</small><i>›</i></button><div class="seg" id="segGame"></div></div>
-    <div class="go glass gox"><button class="gobtn" id="coachBtn"><b>Coach me</b><small>Set out a few balls, the 9 always on, and run them in order. Before each shot: the pocket, the stroke in your own tips and speed, why, and where the cue ball should go. After it: a few words on the pot, the speed and the shape. The coach learns your touch as you play.</small><i>›</i></button><div class="lbl">Your level (Fargo, about); the coaching plays one level up</div><div class="seg" id="segFargo"></div><div class="lbl" style="margin-top:10px">Coaching</div><div class="seg" id="segCoachStyle"></div><div class="lbl" id="coachStyleHint" style="margin-top:6px">Coaching review: play with only the top view, no coaching during play; after the session, the coach goes through every shot with you.</div><div id="segViewWrap"><div class="lbl" style="margin-top:10px">Show</div><div class="seg" id="segView"></div></div></div>
+    <div class="go glass gox"><button class="gobtn" id="coachBtn"><b>Coach me</b><small>Set out a few balls, the 9 always on, and run them in order. Before each shot: the pocket, the stroke in your own tips and speed, why, and where the cue ball should go. After it: a few words on the pot, the speed and the shape. The coach learns your touch as you play.</small><i>›</i></button><div class="lbl">Your level (Fargo, about); the coaching plays one level up</div><div class="seg" id="segFargo"></div><div class="lbl" style="margin-top:10px">Coaching</div><div class="seg" id="segCoachStyle"></div><div class="lbl" id="coachStyleHint" style="margin-top:6px">Make me better: play with only the top view, no coaching during play; afterwards the review coaches the shots that need it, and keeps your profile.</div><div id="segViewWrap"><div class="lbl" style="margin-top:10px">Show</div><div class="seg" id="segView"></div></div></div>
     <button class="go glass" id="pracBtn"><b>Practice</b><small>Set balls where you like and shoot. Moving or picking up balls is fine; tries of the same shot are put together.</small><i>›</i></button>
     <button class="go glass" id="drillsBtn"><b>Drills</b><small>Pick a drill or the BU Exam here; the balls go on X marks on the cloth and every shot is scored by itself.</small><i>›</i></button>
     <div class="sect">Set up</div>
@@ -186,6 +186,13 @@ details.card > .card { margin-top: 10px; padding: 10px 0 0; background: none; bo
       <div class="lbl" style="margin:10px 0 8px">Table size</div><div class="seg" id="segFt"></div>
       <div class="lbl" style="margin:12px 0 8px">Ball finder runs on</div><div class="seg" id="segEng"></div><div class="lbl" id="engHint" style="margin-top:8px"></div>
     </details>
+    <div class="card glass"><h2>New in V4.6: your game, and three ways in</h2><ul>
+      <li>Three ways to use Chalkline. Just track my game: Play a rack. In Coach me: Show me how a pro plays it (the coach's plan before every shot, as before), or Make me better (you just play; afterwards the review coaches the shots that need it).</li>
+      <li>Your game: after each coached session the review keeps a profile across your sessions. Whether the cue ball tends to go further or shorter than you mean, which stroke lands least where you mean it (draw, follow, stun...), and which side you miss on. It needs a few sessions before it says anything.</li>
+      <li>A night that is less steady than usual on speed is noticed, with the advice to play for bigger position zones.</li>
+      <li>Tonight's one thing is compared with your last sessions: fading, the same, or more.</li>
+    </ul></div>
+    <details class="card glass"><summary><h2 style="display:inline">Earlier versions</h2></summary>
     <div class="card glass"><h2>New in V4.5: the review coaches only what needs it</h2><ul>
       <li>In the review every shot gets a mark: ★ a really good shot, ✓ fine (the coach's shot or one about as good, or the right idea that didn't come off), ! worth a look. The top says how many are worth a look, so you can go straight to those. All shots are still there to tap.</li>
       <li>Tonight's one thing: the review picks the one habit that cost you most this session (missing on the thin side, missing on the thick side, speed running past the plan, coming up short, losing shape after the pot, or shot choice) and gives its worst shots to tap. Only when it happened at least twice.</li>
@@ -196,7 +203,6 @@ details.card > .card { margin-top: 10px; padding: 10px 0 0; background: none; bo
       <li>In Coach me the screen no longer shows the tracking details (named, unsure, timings). They still go in the debug file.</li>
       <li>Your cue laid on the table is looked for only in Live coach now. It also takes a thicker line (the cue and its shadow from a low camera) and saves a small picture when it turns one down, so I can see why.</li>
     </ul></div>
-    <details class="card glass"><summary><h2 style="display:inline">Earlier versions</h2></summary>
     <div class="card glass"><h2>New in V4.4: the coach's judgment, and Coaching review</h2><ul>
       <li>The shot is named the way players say it, by what the cue ball does when it gets to the ball: stun, stun-follow, rolling ball, follow, stun-draw or draw. Then how to hit it: "Rolling ball: center", "Draw: 2 tips low".</li>
       <li>No more follow that can't happen. On a long soft shot extra top wears off before the hit and it is just a rolling ball, so the coach says that. Follow and draw are only asked for when they still work at the hit.</li>
@@ -4527,7 +4533,7 @@ const COACH = coachFactory(typeof simulate !== 'undefined' ? simulate : typeof m
 // Watch: find the table, then every look runs the ball finder on the table strip, maps the balls to table inches and
 // hands them to the tracker (src/track.js), which keeps each ball's name and calls the shots. The screen shows what the
 // tracker knows; a tap on a ball renames it. Everything is written to the debug log for Save debug.
-const VERSION = 'V4.5.0';
+const VERSION = 'V4.6.0';
 const $ = s => document.querySelector(s);
 const KEY = 'chalkline.v3', BASE = new URL('./', location.href).href;
 const BALLCOL = ['#f4f1e8', '#e8c11d', '#2a52c9', '#d03a2f', '#6a3fa0', '#e8782a', '#1f8a4c', '#8c2433', '#16181b', '#e8c11d', '#2a52c9', '#d03a2f', '#6a3fa0', '#e8782a', '#1f8a4c', '#8c2433'];
@@ -4689,10 +4695,10 @@ function renderHome() {
   // the game for Play a rack (V3.9.0): 9-ball, or 8-ball (all fifteen balls; the rack is over when the 8 goes in)
   const sfg = $('#segFargo'); if (sfg) { sfg.innerHTML = ''; for (const v of [300, 400, 500, 600, 700]) { const b = document.createElement('button'); b.textContent = String(v); b.className = Math.abs(fargo() - v) < 50 ? 'on' : ''; b.onclick = () => { try { localStorage.setItem(FG_KEY, String(v)); } catch (e) { } renderHome(); }; sfg.appendChild(b); } }
   // (V4.1, owner Dec 27 20:15: a clean top view of the table for coaching, chosen here before play, no button during it)
-  const scs = $('#segCoachStyle'); if (scs) { scs.innerHTML = ''; for (const [v, l] of [['live', 'Live coach'], ['review', 'Coaching review']]) { const b = document.createElement('button'); b.textContent = l; b.className = (A.coachStyle || 'live') === v ? 'on' : ''; b.onclick = () => { A.coachStyle = v; save(); renderHome(); }; scs.appendChild(b); } const sh0 = $('#segViewWrap'); if (sh0) sh0.hidden = A.coachStyle === 'review'; }
+  const scs = $('#segCoachStyle'); if (scs) { scs.innerHTML = ''; for (const [v, l] of [['live', 'Show me how a pro plays it'], ['review', 'Make me better']]) { const b = document.createElement('button'); b.textContent = l; b.className = (A.coachStyle || 'live') === v ? 'on' : ''; b.onclick = () => { A.coachStyle = v; save(); renderHome(); }; scs.appendChild(b); } const sh0 = $('#segViewWrap'); if (sh0) sh0.hidden = A.coachStyle === 'review'; }
   const sv = $('#segView'); if (sv) { sv.innerHTML = ''; for (const [v, l] of [['cam', 'Camera picture'], ['top', 'Top view']]) { const b = document.createElement('button'); b.textContent = l; b.className = (A.view || 'cam') === v ? 'on' : ''; b.onclick = () => { A.view = v; save(); renderHome(); }; sv.appendChild(b); } }
   const sg = $('#segGame'); if (sg) { sg.innerHTML = ''; for (const g of [9, 8]) { const b = document.createElement('button'); b.textContent = g + '-ball'; b.className = g === (A.game || 9) ? 'on' : ''; b.onclick = () => { A.game = g; save(); renderHome(); }; sg.appendChild(b); } }
-  const gb = $('#goBtn small'); if (gb) gb.textContent = (A.game === 8 ? '8-ball, all fifteen balls: made balls, scratches, runs; the rack is over when the 8 goes in or only the cue ball is left.' : '9-ball: made balls, scratches, the first ball hit, runs; the rack is done by itself when only the cue ball is left.');
+  const gb = $('#goBtn small'); if (gb) gb.textContent = 'Just track my game. ' + (A.game === 8 ? '8-ball, all fifteen balls: made balls, scratches, runs; the rack is over when the 8 goes in or only the cue ball is left.' : '9-ball: made balls, scratches, the first ball hit, runs; the rack is done by itself when only the cue ball is left.');
   const se = $('#segEng'); if (se) { se.innerHTML = ''; for (const [v, l] of [['cpu', 'Processor'], ['gpu', 'Graphics chip']]) { const b = document.createElement('button'); b.textContent = l; b.className = v === A.engine ? 'on' : ''; b.onclick = () => { A.engine = v; save(); renderHome(); }; se.appendChild(b); } }
   const eh = $('#engHint'); if (eh) eh.textContent = A.engine === 'gpu' ? 'About 4 times faster. If Safari closes the page here, the app goes back to the processor by itself.' : 'Steady. ' + (window.crossOriginIsolated ? 'Uses several cores.' : 'One core: reload the page once if this stays.');
   if (CRASH) { $('#crashCard').hidden = false; $('#crashText').textContent = 'V' + String(CRASH.version || '').replace(/^V/, '') + ' stopped after ' + (CRASH.secs || 0) + ' s and ' + (CRASH.looks || 0) + ' looks, on the ' + (CRASH.engine === 'webgpu' ? 'graphics chip' : CRASH.engine === 'wasm' ? 'processor (' + (CRASH.threads || 1) + ' core' + ((CRASH.threads || 1) > 1 ? 's' : '') + ')' : 'way in') + ', while ' + ({ look: 'looking at the table', done: 'between looks', start: 'starting', camera: 'starting the camera', finder: 'starting the ball finder', table: 'finding the table' }[CRASH.step] || CRASH.step) + '.' + (CRASH.engine === 'webgpu' ? ' The processor is selected now.' : ''); }
@@ -7404,7 +7410,8 @@ const REVIEW = (() => {
 const RV = { sess: null, i: 0, urls: [], play: null, live: false };
 function dateWords(t) { const d = new Date(t); return d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }) + ', ' + d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }); }
 function renderReview(sess, live) {
-  RV.sess = sess; RV.live = live; const sh = sess.shots || [], st = REVIEW.stats(sh), rk = REVIEW.racks(sh);
+  RV.sess = sess; RV.live = live; if (live) try { profSave(sess); } catch (e) { }
+  const sh = sess.shots || [], st = REVIEW.stats(sh), rk = REVIEW.racks(sh);
   const prac = sess.mode === 'practice' || sess.mode === 'coach'; RV.reps = REVIEW.repeats(sh);
   $('#sumTitle').textContent = prac ? (live ? 'Practice over' : 'Last practice') : live ? 'Session over' : 'Last session';
   $('#sumSub').textContent = (live ? '' : dateWords(sess.t0) + ' · ') + (sess.mins ? sess.mins + ' min · ' : '') + (sess.ft || 7) + ' ft table' + (prac ? ' · practice' : ' · ' + rk.length + ' rack' + (rk.length !== 1 ? 's' : '')) + (sess.version ? ' · ' + sess.version : '');
@@ -7433,7 +7440,7 @@ function renderReview(sess, live) {
   // (setting up a drill: kept in the debug file, not listed)
   const cr = sess.mode === 'coach' && sh.some(x => x.coach && x.coach.rv), hb = cr ? coachHabit(sh) : null, nLook = cr ? sh.filter(x => { const m = coachMark(x); return m && m.k === 'look'; }).length : 0;
   $('#sumList').innerHTML = (cr ? '<div class="card glass" style="margin-bottom:8px">' + (hb ? '<b>Tonight\'s one thing</b><div class="lbl">' + hb.text + '</div><div class="row">' + hb.ex.map(i => '<button class="btn" data-ex="' + i + '">Shot ' + sh[i].n + '</button>').join('') + '</div>' : '<b>Tonight\'s one thing</b><div class="lbl">Nothing stood out twice. Good session.</div>') +
-      '<div class="lbl" style="margin-top:6px">' + (nLook ? nLook + ' shot' + (nLook > 1 ? 's' : '') + ' worth a look (!). ' : 'No shots that need coaching. ') + '★ really good, ✓ fine. Tap any shot.</div></div>' : '') +
+      '<div class="lbl" style="margin-top:6px">' + (nLook ? nLook + ' shot' + (nLook > 1 ? 's' : '') + ' worth a look (!). ' : 'No shots that need coaching. ') + '★ really good, ✓ fine. Tap any shot.</div>' + (() => { try { const pw = profWords(sess); return '<div style="margin-top:8px"><b>Your game</b><div class="lbl">' + (pw.lines.length ? pw.lines.join('<br>') : 'Your profile builds as you play: a few more coached sessions and it shows your speed, your misses and your strokes.') + '</div><div class="lbl" style="opacity:.7">From ' + pw.sessions + ' coached session' + (pw.sessions === 1 ? '' : 's') + '.</div></div>'; } catch (e) { return ''; } })() + '</div>' : '') +
     (sh.length ? sh.map((s, i) => s.notShot === 'setup' ? '' : (() => { const m = cr ? coachMark(s) : null; return '<button class="srow sbtn' + (s.notShot ? ' nots' : '') + '" data-i="' + i + '"><b>' + s.n + '</b><span>' + (m ? '<em style="font-style:normal;color:' + (m.k === 'look' ? '#ffb84d' : m.k === 'star' ? '#ffd27a' : '#9fe0a8') + '">' + MARK_ICON[m.k] + '</em> ' : '') + shotWords(s) + '</span><i>›</i></button>'; })()).join('') : '<div class="lbl">No shots.</div>');
   for (const b of $('#sumList').querySelectorAll('[data-ex]')) b.onclick = () => openShot(+b.dataset.ex);
   for (const b of $('#sumList').querySelectorAll('.sbtn')) b.onclick = () => openShot(+b.dataset.i);
@@ -7623,6 +7630,41 @@ function coachHabit(sh) {
     hard: 'Speed ran hard: the cue ball went past the plan. Soften the touch.', soft: 'Speed came up short of the plan. A little more pace.', shape: 'Made the ball, lost the shape: watch the speed on the coach\'s stroke.', choice: 'Shot choice: other shots the coach rates clearly lower.' };
   let best = null; for (const k of Object.keys(H)) { const n = H[k].length; if (n < 2) continue; const v = n * W[k]; if (!best || v > best.v) best = { k, v, n, ex: H[k].slice().sort((a, b) => b[1] - a[1]).slice(0, 3).map(x => x[0]) }; }
   return best ? Object.assign(best, { text: T[best.k] }) : null;
+}
+
+// V4.6 (brainstorm Dec 27 23:46, agreed for the next build; owner Dec 28 00:25: what is agreed goes in, nothing forgotten):
+// the player's profile across sessions, from the coached shots only. Per session it keeps: the cue ball's travel against
+// the plan on the coach's shot made (ratio, by the shot's name: stun, rolling ball, follow, draw...), misses thin
+// (overcut) and thick (undercut), and the costliest habit's count. From it: his usual speed tendency and which stroke
+// lands least where meant, which side he misses on, a less-steady-than-usual session (tonight's speed spread against his
+// usual, from 3 sessions on), and whether tonight's habit is fading against his last sessions. Kept on the phone
+// (KEY.profile, last 40 sessions); the planner already uses his speed spread (V4.3).
+const PROF_KEY = KEY + '.profile';
+function profLoad() { try { const a = JSON.parse(localStorage.getItem(PROF_KEY) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+function profSess(sess) {
+  const sh = (sess.shots || []).filter(s => s.coach && !s.notShot), r = { sid: sess.sid || sess.t0, t0: sess.t0, n: sh.length, miss: 0, over: 0, under: 0, trav: [], by: {} };
+  for (const s of sh) { const c = s.coach, cut = c.fit && c.fit.cut;
+    if (!c.madeA && c.tried !== 'other') { r.miss++; if (cut === 'overcut') r.over++; if (cut === 'undercut') r.under++; }
+    const q = c.compare && c.compare.travel; if (c.madeA && c.tried !== 'other' && q > 0.15 && q < 6) { const v = Math.round(q * 100) / 100, nm = ((c.rv && c.rv.words) || '').split(':')[0].trim().toLowerCase() || 'other'; r.trav.push(v); (r.by[nm] = r.by[nm] || []).push(v); } }
+  const hb = coachHabit(sess.shots || []); r.habit = hb ? { k: hb.k, n: hb.n } : null; return r;
+}
+function profSave(sess) { if (!sess || sess.mode !== 'coach') return; const r = profSess(sess); if (r.n < 3) return; const a = profLoad().filter(x => x.sid !== r.sid); a.push(r); try { localStorage.setItem(PROF_KEY, JSON.stringify(a.slice(-40))); } catch (e) { } }
+const med = a => { if (!a.length) return null; const b = a.slice().sort((x, y) => x - y), m = b.length >> 1; return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2; };
+const spread = a => { if (a.length < 4) return null; const l = a.map(Math.log), m = med(l); return med(l.map(x => Math.abs(x - m))); };
+function profWords(sess) {
+  const me = profSess(sess), past = profLoad().filter(x => x.sid !== me.sid), all = past.concat([me]), out = [];
+  const trav = all.flatMap(x => x.trav), mt = med(trav);
+  if (trav.length >= 6) out.push(mt >= 1.25 ? 'Speed: the cue ball usually goes further than you mean. Play the position a touch softer than feels right.' : mt <= 0.8 ? 'Speed: the cue ball usually comes up short of where you mean. A little more pace.' : 'Speed: on average you get the distance about right.');
+  const by = {}; for (const x of all) for (const k in x.by) (by[k] = by[k] || []).push(...x.by[k]);
+  const st = Object.keys(by).filter(k => by[k].length >= 4).map(k => ({ k, m: med(by[k]), sp: spread(by[k]) })).sort((a, b) => (b.sp + Math.abs(Math.log(b.m))) - (a.sp + Math.abs(Math.log(a.m))));
+  if (st.length >= 2) { const w = st[0]; out.push('Least predictable stroke: ' + w.k + (w.m >= 1.25 ? ' (it runs long)' : w.m <= 0.8 ? ' (it comes up short)' : ' (the distance varies)') + '. Steadiest: ' + st[st.length - 1].k + '.'); }
+  const ov = all.reduce((a, x) => a + x.over, 0), un = all.reduce((a, x) => a + x.under, 0);
+  if (ov + un >= 4) out.push(ov >= 2 * un ? 'Misses: mostly on the thin side. Aim a touch fuller.' : un >= 2 * ov ? 'Misses: mostly on the thick side. Aim a touch thinner.' : 'Misses: on both sides, no pattern yet.');
+  const ps = past.map(x => spread(x.trav)).filter(v => v != null), mine = spread(me.trav);
+  if (ps.length >= 3 && mine != null) { const u = med(ps); if (mine > 1.35 * u) out.push('Tonight was less steady than usual on speed. On nights like this, play for the bigger position zones and the simpler stroke.'); else if (mine < 0.75 * u) out.push('Tonight your speed was steadier than usual.'); }
+  if (me.habit) { const rate = x => x.n ? (x.habit && x.habit.k === me.habit.k ? x.habit.n : 0) / x.n : 0, pr = past.slice(-5).filter(x => x.n >= 3);
+    if (pr.length >= 2) { const was = pr.reduce((a, x) => a + rate(x), 0) / pr.length, now = rate(me); out.push(now < 0.7 * was ? 'Tonight\'s one thing is fading: it came up less than in your last sessions.' : now > 1.3 * was ? 'Tonight\'s one thing came up more than in your last sessions.' : 'Tonight\'s one thing came up about as often as in your last sessions.'); } }
+  return { lines: out, sessions: all.length };
 }
 
 </script>

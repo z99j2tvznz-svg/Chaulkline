@@ -154,7 +154,8 @@ const REVIEW = (() => {
 const RV = { sess: null, i: 0, urls: [], play: null, live: false };
 function dateWords(t) { const d = new Date(t); return d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }) + ', ' + d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }); }
 function renderReview(sess, live) {
-  RV.sess = sess; RV.live = live; const sh = sess.shots || [], st = REVIEW.stats(sh), rk = REVIEW.racks(sh);
+  RV.sess = sess; RV.live = live; if (live) try { profSave(sess); } catch (e) { }
+  const sh = sess.shots || [], st = REVIEW.stats(sh), rk = REVIEW.racks(sh);
   const prac = sess.mode === 'practice' || sess.mode === 'coach'; RV.reps = REVIEW.repeats(sh);
   $('#sumTitle').textContent = prac ? (live ? 'Practice over' : 'Last practice') : live ? 'Session over' : 'Last session';
   $('#sumSub').textContent = (live ? '' : dateWords(sess.t0) + ' · ') + (sess.mins ? sess.mins + ' min · ' : '') + (sess.ft || 7) + ' ft table' + (prac ? ' · practice' : ' · ' + rk.length + ' rack' + (rk.length !== 1 ? 's' : '')) + (sess.version ? ' · ' + sess.version : '');
@@ -183,7 +184,7 @@ function renderReview(sess, live) {
   // (setting up a drill: kept in the debug file, not listed)
   const cr = sess.mode === 'coach' && sh.some(x => x.coach && x.coach.rv), hb = cr ? coachHabit(sh) : null, nLook = cr ? sh.filter(x => { const m = coachMark(x); return m && m.k === 'look'; }).length : 0;
   $('#sumList').innerHTML = (cr ? '<div class="card glass" style="margin-bottom:8px">' + (hb ? '<b>Tonight\'s one thing</b><div class="lbl">' + hb.text + '</div><div class="row">' + hb.ex.map(i => '<button class="btn" data-ex="' + i + '">Shot ' + sh[i].n + '</button>').join('') + '</div>' : '<b>Tonight\'s one thing</b><div class="lbl">Nothing stood out twice. Good session.</div>') +
-      '<div class="lbl" style="margin-top:6px">' + (nLook ? nLook + ' shot' + (nLook > 1 ? 's' : '') + ' worth a look (!). ' : 'No shots that need coaching. ') + '★ really good, ✓ fine. Tap any shot.</div></div>' : '') +
+      '<div class="lbl" style="margin-top:6px">' + (nLook ? nLook + ' shot' + (nLook > 1 ? 's' : '') + ' worth a look (!). ' : 'No shots that need coaching. ') + '★ really good, ✓ fine. Tap any shot.</div>' + (() => { try { const pw = profWords(sess); return '<div style="margin-top:8px"><b>Your game</b><div class="lbl">' + (pw.lines.length ? pw.lines.join('<br>') : 'Your profile builds as you play: a few more coached sessions and it shows your speed, your misses and your strokes.') + '</div><div class="lbl" style="opacity:.7">From ' + pw.sessions + ' coached session' + (pw.sessions === 1 ? '' : 's') + '.</div></div>'; } catch (e) { return ''; } })() + '</div>' : '') +
     (sh.length ? sh.map((s, i) => s.notShot === 'setup' ? '' : (() => { const m = cr ? coachMark(s) : null; return '<button class="srow sbtn' + (s.notShot ? ' nots' : '') + '" data-i="' + i + '"><b>' + s.n + '</b><span>' + (m ? '<em style="font-style:normal;color:' + (m.k === 'look' ? '#ffb84d' : m.k === 'star' ? '#ffd27a' : '#9fe0a8') + '">' + MARK_ICON[m.k] + '</em> ' : '') + shotWords(s) + '</span><i>›</i></button>'; })()).join('') : '<div class="lbl">No shots.</div>');
   for (const b of $('#sumList').querySelectorAll('[data-ex]')) b.onclick = () => openShot(+b.dataset.ex);
   for (const b of $('#sumList').querySelectorAll('.sbtn')) b.onclick = () => openShot(+b.dataset.i);
@@ -373,4 +374,39 @@ function coachHabit(sh) {
     hard: 'Speed ran hard: the cue ball went past the plan. Soften the touch.', soft: 'Speed came up short of the plan. A little more pace.', shape: 'Made the ball, lost the shape: watch the speed on the coach\'s stroke.', choice: 'Shot choice: other shots the coach rates clearly lower.' };
   let best = null; for (const k of Object.keys(H)) { const n = H[k].length; if (n < 2) continue; const v = n * W[k]; if (!best || v > best.v) best = { k, v, n, ex: H[k].slice().sort((a, b) => b[1] - a[1]).slice(0, 3).map(x => x[0]) }; }
   return best ? Object.assign(best, { text: T[best.k] }) : null;
+}
+
+// V4.6 (brainstorm Dec 27 23:46, agreed for the next build; owner Dec 28 00:25: what is agreed goes in, nothing forgotten):
+// the player's profile across sessions, from the coached shots only. Per session it keeps: the cue ball's travel against
+// the plan on the coach's shot made (ratio, by the shot's name: stun, rolling ball, follow, draw...), misses thin
+// (overcut) and thick (undercut), and the costliest habit's count. From it: his usual speed tendency and which stroke
+// lands least where meant, which side he misses on, a less-steady-than-usual session (tonight's speed spread against his
+// usual, from 3 sessions on), and whether tonight's habit is fading against his last sessions. Kept on the phone
+// (KEY.profile, last 40 sessions); the planner already uses his speed spread (V4.3).
+const PROF_KEY = KEY + '.profile';
+function profLoad() { try { const a = JSON.parse(localStorage.getItem(PROF_KEY) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+function profSess(sess) {
+  const sh = (sess.shots || []).filter(s => s.coach && !s.notShot), r = { sid: sess.sid || sess.t0, t0: sess.t0, n: sh.length, miss: 0, over: 0, under: 0, trav: [], by: {} };
+  for (const s of sh) { const c = s.coach, cut = c.fit && c.fit.cut;
+    if (!c.madeA && c.tried !== 'other') { r.miss++; if (cut === 'overcut') r.over++; if (cut === 'undercut') r.under++; }
+    const q = c.compare && c.compare.travel; if (c.madeA && c.tried !== 'other' && q > 0.15 && q < 6) { const v = Math.round(q * 100) / 100, nm = ((c.rv && c.rv.words) || '').split(':')[0].trim().toLowerCase() || 'other'; r.trav.push(v); (r.by[nm] = r.by[nm] || []).push(v); } }
+  const hb = coachHabit(sess.shots || []); r.habit = hb ? { k: hb.k, n: hb.n } : null; return r;
+}
+function profSave(sess) { if (!sess || sess.mode !== 'coach') return; const r = profSess(sess); if (r.n < 3) return; const a = profLoad().filter(x => x.sid !== r.sid); a.push(r); try { localStorage.setItem(PROF_KEY, JSON.stringify(a.slice(-40))); } catch (e) { } }
+const med = a => { if (!a.length) return null; const b = a.slice().sort((x, y) => x - y), m = b.length >> 1; return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2; };
+const spread = a => { if (a.length < 4) return null; const l = a.map(Math.log), m = med(l); return med(l.map(x => Math.abs(x - m))); };
+function profWords(sess) {
+  const me = profSess(sess), past = profLoad().filter(x => x.sid !== me.sid), all = past.concat([me]), out = [];
+  const trav = all.flatMap(x => x.trav), mt = med(trav);
+  if (trav.length >= 6) out.push(mt >= 1.25 ? 'Speed: the cue ball usually goes further than you mean. Play the position a touch softer than feels right.' : mt <= 0.8 ? 'Speed: the cue ball usually comes up short of where you mean. A little more pace.' : 'Speed: on average you get the distance about right.');
+  const by = {}; for (const x of all) for (const k in x.by) (by[k] = by[k] || []).push(...x.by[k]);
+  const st = Object.keys(by).filter(k => by[k].length >= 4).map(k => ({ k, m: med(by[k]), sp: spread(by[k]) })).sort((a, b) => (b.sp + Math.abs(Math.log(b.m))) - (a.sp + Math.abs(Math.log(a.m))));
+  if (st.length >= 2) { const w = st[0]; out.push('Least predictable stroke: ' + w.k + (w.m >= 1.25 ? ' (it runs long)' : w.m <= 0.8 ? ' (it comes up short)' : ' (the distance varies)') + '. Steadiest: ' + st[st.length - 1].k + '.'); }
+  const ov = all.reduce((a, x) => a + x.over, 0), un = all.reduce((a, x) => a + x.under, 0);
+  if (ov + un >= 4) out.push(ov >= 2 * un ? 'Misses: mostly on the thin side. Aim a touch fuller.' : un >= 2 * ov ? 'Misses: mostly on the thick side. Aim a touch thinner.' : 'Misses: on both sides, no pattern yet.');
+  const ps = past.map(x => spread(x.trav)).filter(v => v != null), mine = spread(me.trav);
+  if (ps.length >= 3 && mine != null) { const u = med(ps); if (mine > 1.35 * u) out.push('Tonight was less steady than usual on speed. On nights like this, play for the bigger position zones and the simpler stroke.'); else if (mine < 0.75 * u) out.push('Tonight your speed was steadier than usual.'); }
+  if (me.habit) { const rate = x => x.n ? (x.habit && x.habit.k === me.habit.k ? x.habit.n : 0) / x.n : 0, pr = past.slice(-5).filter(x => x.n >= 3);
+    if (pr.length >= 2) { const was = pr.reduce((a, x) => a + rate(x), 0) / pr.length, now = rate(me); out.push(now < 0.7 * was ? 'Tonight\'s one thing is fading: it came up less than in your last sessions.' : now > 1.3 * was ? 'Tonight\'s one thing came up more than in your last sessions.' : 'Tonight\'s one thing came up about as often as in your last sessions.'); } }
+  return { lines: out, sessions: all.length };
 }
