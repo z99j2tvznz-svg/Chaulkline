@@ -226,7 +226,17 @@ function coachFactory(sim) {
       return best;
     }
     function searchA(out, zoneAt) {
-      const potted = r => r.pocketed.some(q => q.id === A.n) && !r.pocketed.some(q => q.id === 0) && r.firstHit === A.n;
+      // (owner, Dec 28 18:27 shot 43, flagged for simulation review: the 9 banked off the end rail and rolled along the far
+      // rail into the side pocket at about 68 degrees from straight in. The simulation drops any ball that comes near a
+      // pocket's middle; a real side pocket turns away a ball that steep (its points stick out). So a ball that reaches a side
+      // pocket must come in within entryMax of straight in, measured on its last straight run, as for direct pots)
+      const sideOk = r => { const q = r.pocketed.find(z => z.id === A.n), pk = q && P.pockets[q.pocket]; if (!pk || pk.corner) return true;
+        const ps = r.paths[A.n] || [], n = ps.length; let k = n - 2; while (k > 0 && Math.hypot(ps[k][1] - pk.x, ps[k][2] - pk.y) < 2.5) k--;
+        let j = k - 1; while (j > 0 && Math.hypot(ps[k][1] - ps[j][1], ps[k][2] - ps[j][2]) < 3) j--; if (j < 0 || k < 1) return true;
+        const u = unit([ps[k][1] - ps[j][1], ps[k][2] - ps[j][2]]); let h = j; while (h > 0 && dot(unit([ps[k][1] - ps[h - 1][1], ps[k][2] - ps[h - 1][2]]), u) > 0.997) h--;
+        const ny = pk.y < W / 2 ? -1 : 1, entry = Math.acos(Math.max(-1, Math.min(1, u[1] * ny))) / D2R;
+        return entry <= entryMax(pk, Math.hypot(pk.x - ps[h][1], pk.y - ps[h][2])); };
+      const potted = r => r.pocketed.some(q => q.id === A.n) && !r.pocketed.some(q => q.id === 0) && r.firstHit === A.n && sideOk(r);
       // the next shot's chance from where the cue ball stopped (the zone), a little more coming in along the zone's line
       const nextQ = r => {
         const c = r.final.find(q => q.id === 0); if (!c) return 0;
@@ -270,7 +280,7 @@ function coachFactory(sim) {
       // (V4.4, owner Dec 27 23:10: low right across the whole table is a 600 player's shot, not a 300's: side spin costs more
       // the further the cue ball goes to the ball (squirt and swerve grow with distance), and a raised cue over a cushion makes
       // low, side and speed much harder; DIFF_K already makes hard strokes cost a weaker player more)
-      const elev = c => { const d = c.rb != null ? c.rb : (c.rb = railBack(c.ang)); return Math.max(c.jk ? 0.6 : 0, Math.min(1, (4 - d) / 3)); };
+      const elev = c => { const d = c.rb != null ? c.rb : (c.rb = railBack(c.ang)); return Math.max(c.jk === 1 ? 0.6 : c.jk ? 0.3 : 0, Math.min(1, (4 - d) / 3)); };
       const diff = c => { const dl = c.s && c.s.dl ? c.s.dl : 30, e = elev(c), tk = Math.abs(Math.round(c.a / TIP));
         return (1 + DIFF_K * (0.18 * tk * (0.6 + dl / 45) + 1.2 * Math.max(0, Math.abs(c.b) - 0.25) + 0.12 * Math.max(0, c.p - 2) + e * (4 * Math.max(0, -c.b) + 0.35 * tk + 0.15 * Math.max(0, c.p - 2)))) * (KIND_D[c.kind] || 1); };
       const rails = pts => { let n = 0, on = false; for (const p of pts) { const at = p[0] < R + 0.25 || p[0] > L - R - 0.25 || p[1] < R + 0.25 || p[1] > W - R - 0.25; if (at && !on) n++; on = at; } return n; };
@@ -347,7 +357,12 @@ function coachFactory(sim) {
           ini = init(); for (const q of s.blk) { const side = Math.sign(dot(sub(pt(q), a0), nrm)) || 1, need = 2 * R + 0.05 - segDist(pt(q), a0, b0), z = ini.find(t => t.id === q.n); z.x += nrm[0] * side * need; z.y += nrm[1] * side * need; tight.push(q.n); }
         }
         const ang0 = Math.atan2(s.G[1] - cue.y, s.G[0] - cue.x);
-        const back = [-Math.cos(ang0), -Math.sin(ang0)], jack = objs.some(q => { const d = [q.x - cue.x, q.y - cue.y], t = dot(d, back); return t > 0 && t < 9 && Math.abs(d[0] * back[1] - d[1] * back[0]) < 1.9; });
+        const back = [-Math.cos(ang0), -Math.sin(ang0)], side = q => { const d = [q.x - cue.x, q.y - cue.y], t = dot(d, back); return t > 0 && t < 9 ? Math.abs(d[0] * back[1] - d[1] * back[0]) : 99; };
+        // (owner, Dec 28 02:19, of 17:21 shot 1: "I had full access to the cue ball. I didn't have to jack up": the pictures put
+        // the 3 about 2.5 in off his cue line, the app 1.5 in, and near the far rail a ball's place is known to about an inch. A
+        // ball clearly on the line (under 1.3 in, the shaft touches it) raises the cue; one just beside it (1.3 to 1.9 in) is a
+        // maybe: nothing ruled out, a small cost for the bridge over or around it)
+        const jackSide = Math.min(99, ...objs.map(side)), jack = jackSide < 1.3, jackSoft = !jack && jackSide < 1.9;
         if (jack) out.jacked = true;
         const rb0 = railBack(ang0); if (rb0 < 1.6) out.jacked = true;
         // (V4.4: a tip that changes nothing at the hit is not a different stroke: on a long soft shot extra follow or a little draw
@@ -367,7 +382,7 @@ function coachFactory(sim) {
             if (rb0 < 1.6 && (b < -0.05 || Math.abs(a) > TIP + 1e-6 || p > 3)) continue; // (V4.4: frozen on a cushion, the same)
             if (wasted(MPH[p] * 17.6, b)) continue;
             if (p === 5 && Math.abs(b) < 1.5 * TIPV) continue; // (very hard only for a real draw or follow: two tips or more)
-            for (const da of da0 == null ? [0, 0.5, -0.5, 1, -1, 1.5, -1.5] : [da0, da0 + 0.5, da0 - 0.5]) { const r = runAll(ang0 + da * D2R, MPH[p] * 17.6, a, b, ini); if (potted(r)) { da0 = da; direct.push({ kind: 'pot', o, s, ang: ang0 + da * D2R, da: da * D2R, p, a, b, r, init: ini, tight, jk: jack, v0: nextQ(r) * railF(r) * (tight.length ? 0.9 : 1), rf: railF(r) * (tight.length ? 0.9 : 1) }); break; } }
+            for (const da of da0 == null ? [0, 0.5, -0.5, 1, -1, 1.5, -1.5] : [da0, da0 + 0.5, da0 - 0.5]) { const r = runAll(ang0 + da * D2R, MPH[p] * 17.6, a, b, ini); if (potted(r)) { da0 = da; direct.push({ kind: 'pot', o, s, ang: ang0 + da * D2R, da: da * D2R, p, a, b, r, init: ini, tight, jk: jack ? 1 : jackSoft ? 0.5 : 0, v0: nextQ(r) * railF(r) * (tight.length ? 0.9 : 1), rf: railF(r) * (tight.length ? 0.9 : 1) }); break; } }
           }
         }
       }

@@ -2609,3 +2609,16 @@ not the leave; the review should show only shots that need coaching; tracking de
 - Review: when the coach's own plan leaves next < 0.45 and he played another shot, the shot is marked fine and the line
   says the coach found no easy position either, instead of naming its plan as the better one.
 - Test: the coaching test waits for the after-shot words (said 2.3 s after the shot; the read-back can be sooner).
+
+## Next build (in progress after V4.7.1): from the sessions of Dec 27 18:20 and 18:27
+- 18:27 shot 43, flagged by the owner for simulation review: the plan banked the 9 off the end rail into the far side
+  pocket, arriving about 68 degrees from straight in, nearly along the rail. The simulation drops any moving ball within a
+  pocket's radius of its middle, whatever the angle. The planner's potted() now also asks a ball that reaches a side pocket
+  to come in within entryMax of straight in, measured on its travel direction 2.5 to 5.5 in before the pocket, with the
+  near-pocket allowance from the length of its last straight run (as for direct pots).
+- Jack rule split (Dec 27 17:21 shot 1, the owner: full access to the cue ball; the pictures put the ball 2.5 in off the
+  cue line, the app 1.5 in): under 1.3 in from the line the cue is raised (as before); 1.3 to 1.9 in is a maybe, nothing
+  ruled out, the elevation cost floored at 0.3.
+- 18:27 shot 19, also flagged: the 5 went in on shot 18 but was credited 18 s late, after shot 19 had been played, so the
+  plan for shot 19 kicked at a 5 that was gone.
+- Replay of 73 pot layouts (17:21, 18:20, 18:27): unchanged (0.605 vs 0.609, 1 better, 0 worse).
