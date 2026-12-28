@@ -85,6 +85,12 @@ a.go { color: inherit; text-decoration: none; }
 #card b { font-weight: 600; } #card p { margin: 0; font-size: 14px; color: rgba(234,241,244,.88); }
 #sum { position: fixed; inset: 0; overflow-y: auto; z-index: 5; padding: calc(env(safe-area-inset-top, 0px) + 22px) calc(env(safe-area-inset-right, 0px) + 16px) calc(env(safe-area-inset-bottom, 0px) + 28px) calc(env(safe-area-inset-left, 0px) + 16px); }
 #sum .wrap { max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+#sumHero .hero { padding: 16px; border-radius: 20px; background: linear-gradient(135deg, rgba(255,210,122,.22), rgba(80,200,140,.16)); border: 1px solid var(--glass-line); margin: 10px 0; }
+#sumHero .badge { display: inline-block; margin: 4px 6px 0 0; padding: 6px 12px; border-radius: 999px; background: rgba(255,210,122,.18); color: #ffd27a; font: 600 14px var(--f); animation: pop .5s ease-out both; }
+#sumHero .big { font: 700 34px var(--f); line-height: 1.1; }
+#sumHero svg { width: 100%; height: 56px; margin-top: 10px; }
+@keyframes pop { from { transform: scale(.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.stats div:first-child { background: linear-gradient(135deg, rgba(255,210,122,.25), rgba(255,210,122,.08)); }
 .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .stats div { padding: 10px 8px; text-align: center; border-radius: 14px; border: 1px solid var(--glass-line); background: var(--glass2); }
 .stats.six { grid-template-columns: repeat(3, 1fr); }
@@ -95,6 +101,8 @@ a.go { color: inherit; text-decoration: none; }
 #shotView { position: fixed; inset: 0; overflow-y: auto; z-index: 7; background: var(--bg); padding: calc(env(safe-area-inset-top, 0px) + 16px) calc(env(safe-area-inset-right, 0px) + 16px) calc(env(safe-area-inset-bottom, 0px) + 24px) calc(env(safe-area-inset-left, 0px) + 16px); }
 #shotView .wrap { gap: 12px; } .svhead { justify-content: space-between; } .svhead h2 { margin: 0; font-size: 18px; }
 #svSeg:empty { display: none; }
+#tipLine { position: fixed; left: 50%; top: 42%; transform: translate(-50%, -50%); width: min(86vw, 520px); padding: 16px 18px; border-radius: 18px; font: 500 16px/1.45 var(--f); text-align: center; z-index: 28; pointer-events: none; }
+#tipLine b { color: var(--accent); font-size: 13px; letter-spacing: .06em; text-transform: uppercase; }
 #drillTag { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 18px); transform: translateX(-50%); padding: 6px 14px; font: 600 14px var(--f); z-index: 29; pointer-events: none; max-width: 92vw; text-align: center; line-height: 1.35; }
 .dlist { display: flex; flex-direction: column; gap: 6px; margin: 6px 0; } .dlist .btn { flex-direction: column; align-items: flex-start; text-align: left; padding: 8px 12px; } .dlist small { color: var(--muted); font-weight: 400; font-size: 12px; }
 #histCuts h3, #sumShots h3, #sumDrills h3 { font: 600 13px var(--f); color: var(--muted); margin: 10px 0 4px; } #histCuts h3:first-child, #sumShots h3:first-child, #sumDrills h3:first-child { margin-top: 0; }
@@ -171,7 +179,7 @@ details.card > .card { margin-top: 10px; padding: 10px 0 0; background: none; bo
     <button class="btn primary" id="updBtn" hidden></button>
     <div class="sect">At the table</div>
     <div class="go glass gox"><button class="gobtn" id="goBtn"><b>Play a rack</b><small>Made balls, scratches, the first ball hit and runs, called by themselves; a new rack is found by itself.</small><i>›</i></button><div class="seg" id="segGame"></div></div>
-    <div class="go glass gox"><button class="gobtn" id="coachBtn"><b>Coach me</b><small>Set out a few balls, the 9 always on, and run them in order. Before each shot: the pocket, the stroke in your own tips and speed, why, and where the cue ball should go. After it: a few words on the pot, the speed and the shape. The coach learns your touch as you play.</small><i>›</i></button><div class="lbl">Your level (Fargo, about); the coaching plays one level up</div><div class="seg" id="segFargo"></div><div class="lbl" style="margin-top:10px">Coaching</div><div class="seg" id="segCoachStyle"></div><div class="lbl" id="coachStyleHint" style="margin-top:6px">Make me better: play with only the top view, no coaching during play; afterwards the review coaches the shots that need it, and keeps your profile.</div><div id="segViewWrap"><div class="lbl" style="margin-top:10px">Show</div><div class="seg" id="segView"></div></div></div>
+    <div class="go glass gox"><button class="gobtn" id="coachBtn"><b>Coach me</b><small>Set out a few balls, the 9 always on, and run them in order. Before each shot: the pocket, the stroke in your own tips and speed, why, and where the cue ball should go. After it: a few words on the pot, the speed and the shape. The coach learns your touch as you play.</small><i>›</i></button><div class="lbl">Your level (Fargo, about); the coaching plays one level up</div><div class="seg" id="segFargo"></div><div class="lbl" style="margin-top:10px">Coaching</div><div class="lbl" style="margin-top:8px">How much time have you got?</div><div class="seg" id="segCoachTime"></div><div class="lbl" id="coachTimeHint" style="margin-top:6px"></div><div id="segViewWrap"><div class="lbl" style="margin-top:10px">Show</div><div class="seg" id="segView"></div></div></div>
     <button class="go glass" id="pracBtn"><b>Practice</b><small>Set balls where you like and shoot. Moving or picking up balls is fine; tries of the same shot are put together.</small><i>›</i></button>
     <button class="go glass" id="drillsBtn"><b>Drills</b><small>Pick a drill or the BU Exam here; the balls go on X marks on the cloth and every shot is scored by itself.</small><i>›</i></button>
     <div class="sect">Set up</div>
@@ -186,13 +194,23 @@ details.card > .card { margin-top: 10px; padding: 10px 0 0; background: none; bo
       <div class="lbl" style="margin:10px 0 8px">Table size</div><div class="seg" id="segFt"></div>
       <div class="lbl" style="margin:12px 0 8px">Ball finder runs on</div><div class="seg" id="segEng"></div><div class="lbl" id="engHint" style="margin-top:8px"></div>
     </details>
+    <div class="card glass"><h2>New in V4.7: one coach that learns your shots</h2><ul>
+      <li>One Coach me. Its plan before each shot is the shot a strong player would play, and the review after the session coaches the shots that need it. The two styles are gone.</li>
+      <li>How much time have you got? Pick 30 minutes, an hour or two hours under Coach me, and the coach builds the session: drills for what you are working on, then racks to test it in play, in the order it thinks best today. A warm-up first if you haven't played for a while. No block is longer than about 15 minutes, the next one starts by itself, and it keeps going past your time if you do. "Just play" is racks with the coach.</li>
+      <li>Shot families. The coach sorts your shots into families (stun, draw, follow, banks and kicks, safeties) wherever they come up on the table. Where you are still building a family it picks the forgiving plan; once you make most of them it pushes you to the pro shot. If a push doesn't work it backs off and points you to a drill; doing better in that drill, or in your racks, brings the push back. Once you are steady in a family it splits it by the cut, so smaller weaknesses show.</li>
+      <li>Drills are set a little too hard for you: one step up after two in three made, one down after one in three. If you keep missing and it isn't getting better, the coach gives you an easier version for a few shots, then racks, and brings the drill back later. Misses that are getting closer keep you on it.</li>
+      <li>The review now says what you were going for and how you hit it, separately: "Right thinking; the hit let it down", or "It worked, but the thinking is worth a look". And your record on that kind of shot.</li>
+      <li>Tempo. The app reads the time you take between shots and how hard you hit. When you speed up, hit harder and miss, it plays the next few shots safer, without asking you anything. Over time Your game tells you whether you make more at your slower or quicker pace, and if your practice pace is different.</li>
+      <li>While the camera starts and the table is found: a tip from your own game.</li>
+      <li>A cleaner play screen everywhere (no tracking numbers). The session screen leads with your balls in, your personal bests, days in a row, how you did against last time, and a bar for each of your last sessions.</li>
+    </ul></div>
+    <details class="card glass"><summary><h2 style="display:inline">Earlier versions</h2></summary>
     <div class="card glass"><h2>New in V4.6: your game, and three ways in</h2><ul>
       <li>Three ways to use Chalkline. Just track my game: Play a rack. In Coach me: Show me how a pro plays it (the coach's plan before every shot, as before), or Make me better (you just play; afterwards the review coaches the shots that need it).</li>
       <li>Your game: after each coached session the review keeps a profile across your sessions. Whether the cue ball tends to go further or shorter than you mean, which stroke lands least where you mean it (draw, follow, stun...), and which side you miss on. It needs a few sessions before it says anything.</li>
       <li>A night that is less steady than usual on speed is noticed, with the advice to play for bigger position zones.</li>
       <li>Tonight's one thing is compared with your last sessions: fading, the same, or more.</li>
     </ul></div>
-    <details class="card glass"><summary><h2 style="display:inline">Earlier versions</h2></summary>
     <div class="card glass"><h2>New in V4.5: the review coaches only what needs it</h2><ul>
       <li>In the review every shot gets a mark: ★ a really good shot, ✓ fine (the coach's shot or one about as good, or the right idea that didn't come off), ! worth a look. The top says how many are worth a look, so you can go straight to those. All shots are still there to tap.</li>
       <li>Tonight's one thing: the review picks the one habit that cost you most this session (missing on the thin side, missing on the thick side, speed running past the plan, coming up short, losing shape after the pot, or shot choice) and gives its worst shots to tap. Only when it happened at least twice.</li>
@@ -388,6 +406,7 @@ details.card > .card { margin-top: 10px; padding: 10px 0 0; background: none; bo
 <div id="sum" hidden>
   <div class="wrap">
     <div><h1 class="brand" style="font-size:22px" id="sumTitle">Session over</h1><div class="lbl" id="sumSub"></div></div>
+    <div id="sumHero"></div>
     <div class="stats six" id="sumStats"></div>
     <div class="card glass" id="sumStrokeCard" hidden><h2>Your stroke</h2><div id="sumStroke"></div></div>
     <div class="card glass" id="sumDrillCard" hidden><h2>Drills</h2><div id="sumDrills"></div></div>
@@ -418,6 +437,7 @@ details.card > .card { margin-top: 10px; padding: 10px 0 0; background: none; bo
 <div id="toast" class="glass" hidden></div>
 <div id="fx" hidden></div>
 <div id="coachSay" hidden></div>
+<div id="tipLine" class="glass" hidden></div>
 <div id="drillTag" class="glass" hidden></div>
 
 <script src="vendor/ort/ort.webgpu.min.js?v=1.29.0"></script>
@@ -3829,6 +3849,7 @@ function coachFactory(sim) {
       // and minimize the cue ball's travel (Dr. Dave, BD June 2020: the further it goes, the harder it is to be accurate with
       // direction and distance): 3% less for every 4 ft it travels after the hit
       const travel = r => { const q = after(r); let d = 0; for (let i = 1; i < q.length; i++) d += Math.hypot(q[i][0] - q[i - 1][0], q[i][1] - q[i - 1][1]); return d; };
+      const candFam = c => { const dl = c.s && c.s.dl ? c.s.dl : c.s && c.s.G ? len(sub(c.s.G, pt(cue))) : 20; return famOf(shotName(contactW(MPH[c.p] * 17.6, c.b, dl)), c.kind, c.s ? c.s.cut : null, o0.fam && o0.fam.split); };
       const simple = c => (c.b < -0.1 ? 0.97 : 1) * Math.pow(0.97, Math.abs(Math.round(c.a / TIP))) * (c.r ? Math.pow(0.97, travel(c.r) / 48) : 1);
       // a harder stroke is harder to make (V3.16, owner Nov 10: three tips of side with full draw on a thin cut is a hard make
       // even for a pro): the aim error grows with side spin (squirt and swerve the player has to allow for), with the tip far
@@ -3889,7 +3910,11 @@ function coachFactory(sim) {
         // (V4.4, owner Dec 27 23:10: "if the shot is really easy, but the position is super hard ... that shot should become very
         // low": the leave's floor is 0.1, was 0.3; and a miss is worth what it leaves the other player, at a safety's weight)
         c.pMake = c.nMade / c.nN; c.pNext = c.nMade ? c.nQ / c.nMade : 0; c.missOpp = c.nMiss ? c.nMissOpp / c.nMiss : 1;
-        c.value = c.pMake * (0.1 + 0.9 * c.pNext) * simple(c) * (c.rf || 1) + (1 - c.pMake) * 0.35 * (1 - c.missOpp) * simple(c); return c;
+        c.value = c.pMake * (0.1 + 0.9 * c.pNext) * simple(c) * (c.rf || 1) + (1 - c.pMake) * 0.35 * (1 - c.missOpp) * simple(c);
+        // V4.7: a family the player is still building (his makes in it low): its plans count a little less, so a forgiving
+        // plan nearly as good is chosen instead; a family he is pushing counts in full (the pro shot)
+        if (o0.fam && o0.fam.w) { const k = candFam(c), fw = o0.fam.w[k]; if (fw > 0.5 && fw < 1.2) c.value *= fw; }
+        return c;
       };
       // the aim in the middle of the angles that pot it (V3.16: the first angle found that pots can sit at the edge, where
       // half the player's small errors miss; a player allows for throw by feel and aims at the middle)
@@ -4052,7 +4077,7 @@ function coachFactory(sim) {
       // whole stroke once more with every ball's path kept
       const full = sim(w.init || init(), { angle: w.ang, speed: MPH[w.p] * 17.6, a: w.a, b: w.b }, P, { record: true, maxT: 9 }), others = [];
       for (const id of Object.keys(full.paths)) { const n = +id; if (n === 0 || n === A.n) continue; const q = full.paths[id]; if (q.length < 2) continue; const a0 = q[0], a1 = q[q.length - 1]; if (Math.hypot(a1[1] - a0[1], a1[2] - a0[2]) < 0.8) continue; others.push({ n, pts: q.map(z => [z[1], z[2]]), in: full.pocketed.some(z => z.id === n) }); }
-      const alts = all.slice(0, 4).map(c => ({ kind: c.kind, pocket: c.o ? c.o.pi : null, tip: +c.b.toFixed(2), side: +c.a.toFixed(2), tips: Math.round(c.a / TIP), power: c.p + 1, speed: SPEED_WORD[c.p], make: +c.pMake.toFixed(2), next: +c.pNext.toFixed(2), value: +c.value.toFixed(3) }));
+      const alts = all.slice(0, 4).map(c => ({ kind: c.kind, pocket: c.o ? c.o.pi : null, tip: +c.b.toFixed(2), side: +c.a.toFixed(2), tips: Math.round(c.a / TIP), power: c.p + 1, speed: SPEED_WORD[c.p], make: +c.pMake.toFixed(2), next: +c.pNext.toFixed(2), value: +c.value.toFixed(3), fam: c.kind === 'safety' ? 'safety' : candFam(c) }));
       // (V3.29) where the cue ball ends with the player's misses (the made runs): an ellipse a standard deviation round the
       // middle, so the screen shows a place, not a line that only an exact stroke follows; and what the stroke is for, for the
       // words: how far the cue ball travels after the hit, how many cushions, and whether it crosses the next shot's line
@@ -4061,7 +4086,7 @@ function coachFactory(sim) {
         const tr = (sxx + syy) / 2, dt = Math.sqrt(Math.max(0, ((sxx - syy) / 2) ** 2 + sxy * sxy)); land = { c: [+mx.toFixed(1), +my.toFixed(1)], a: +Math.sqrt(tr + dt).toFixed(1), b: +Math.sqrt(Math.max(0, tr - dt)).toFixed(1), ang: +(0.5 * Math.atan2(2 * sxy, sxx - syy)).toFixed(3), n }; }
       const wStop = w.r.final.find(q => q.id === 0), why = w.kind === 'safety' ? null : { travel: Math.round(travel(w.r)), rails: rails(after(w.r)), crosses: !!(zoneAt && wStop && crosses(w.r, [wStop.x, wStop.y])) };
       return { land, why, kind: w.kind, val: w.value, pocket: w.o ? w.o.pi : null, cut: Math.round(w.s.cut || 0), ghost: w.s.G, pts: after(w.r), pre: w.kind === 'kick' || w.kind === 'kick2' ? pathOf(w.r, 0, false) : null, ob: w.kind !== 'safety' ? pathOf(w.r, A.n, true) : null, tight: w.tight && w.tight.length ? w.tight : null,
-        stroke: Object.assign(strokeOf(w.p, w.a, w.b), { hard: w.kind === 'safety' ? false : w.pMake < 0.6 || w.pNext < 0.5, jacked: !!out.jacked }, w.cheat ? { cheat: w.cheat } : {}, (() => { const dl = w.s && w.s.dl ? w.s.dl : w.s && w.s.G ? len(sub(w.s.G, pt(cue))) : 20, wh = contactW(MPH[w.p] * 17.6, w.b, dl); return { name: shotName(wh), wHit: +wh.toFixed(2) }; })()),
+        stroke: Object.assign(strokeOf(w.p, w.a, w.b), { hard: w.kind === 'safety' ? false : w.pMake < 0.6 || w.pNext < 0.5, jacked: !!out.jacked }, w.cheat ? { cheat: w.cheat } : {}, (() => { const dl = w.s && w.s.dl ? w.s.dl : w.s && w.s.G ? len(sub(w.s.G, pt(cue))) : 20, wh = contactW(MPH[w.p] * 17.6, w.b, dl); return { name: shotName(wh), wHit: +wh.toFixed(2), fam: famOf(shotName(wh), w.kind, w.s ? w.s.cut : null, o0.fam && o0.fam.split) }; })()),
         safe: safeAlt(), missOpp: w.missOpp != null ? +w.missOpp.toFixed(2) : null,
         sim: { ang: +w.ang.toFixed(5), v: +(MPH[w.p] * 17.6).toFixed(2), a: w.a, b: w.b, railMu: P.railMu, rollDec: P.rollDec, cushionRoll: P.cushionRoll, pocketSpeed: P.pocketSpeed },
         fan: lo && hi && lo !== hi ? [after(lo), after(hi)] : null, fanThin, others, tier: tierW, p: c0 ? [c0.x, c0.y] : null, make: +w.pMake.toFixed(2), next: +w.pNext.toFixed(2), legal: w.legal != null ? +w.legal.toFixed(2) : null, opp: w.opp != null ? +w.opp.toFixed(2) : null,
@@ -4523,7 +4548,17 @@ function coachFactory(sim) {
     }
     return out;
   }
-  return { rollFit, plan, gradeAt, fanGrade, fitStroke, strokeWords, speedWordOf, ladder, POWER_MPH, powerOf, speedFor, railBounce, fitSpin, fitSpinAll, fitDraw };
+  // V4.7 (owner, Dec 28 00:34-00:41: "there's only X amount of angles ... all of these things can be broken down" into
+  // families; start broad, close them up as the player gets better, roll back when a push does not work): a shot's family.
+  // Broad: by what the cue ball does at the hit (stun, incl. a little draw or follow; draw; follow, incl. a rolling ball),
+  // banks and kicks, safeties. A broad family the player is steady in is split by the cut (full under 20 degrees, medium,
+  // thin over 45), so smaller weaknesses show.
+  function famOf(name, kind, cut, split) {
+    if (kind === 'safety') return 'safety'; if (kind === 'bank' || kind === 'kick' || kind === 'kick2') return 'bank';
+    const b = /draw/.test(name || '') && name !== 'stun-draw' ? 'draw' : /follow|rolling/.test(name || '') && name !== 'stun-follow' ? 'follow' : 'stun';
+    if (!split || !split.includes(b) || cut == null) return b; return b + (cut < 20 ? '-full' : cut <= 45 ? '-medium' : '-thin');
+  }
+  return { famOf, rollFit, plan, gradeAt, fanGrade, fitStroke, strokeWords, speedWordOf, ladder, POWER_MPH, powerOf, speedFor, railBounce, fitSpin, fitSpinAll, fitDraw };
 }
 const COACH = coachFactory(typeof simulate !== 'undefined' ? simulate : typeof module !== 'undefined' ? require('../core.js').simulate : null);
 
@@ -4533,7 +4568,7 @@ const COACH = coachFactory(typeof simulate !== 'undefined' ? simulate : typeof m
 // Watch: find the table, then every look runs the ball finder on the table strip, maps the balls to table inches and
 // hands them to the tracker (src/track.js), which keeps each ball's name and calls the shots. The screen shows what the
 // tracker knows; a tap on a ball renames it. Everything is written to the debug log for Save debug.
-const VERSION = 'V4.6.0';
+const VERSION = 'V4.7.0';
 const $ = s => document.querySelector(s);
 const KEY = 'chalkline.v3', BASE = new URL('./', location.href).href;
 const BALLCOL = ['#f4f1e8', '#e8c11d', '#2a52c9', '#d03a2f', '#6a3fa0', '#e8782a', '#1f8a4c', '#8c2433', '#16181b', '#e8c11d', '#2a52c9', '#d03a2f', '#6a3fa0', '#e8782a', '#1f8a4c', '#8c2433'];
@@ -4593,8 +4628,8 @@ const numName = n => n === 0 ? 'cue ball' : n == null ? 'unknown ball' : n + ' b
 // ---------- settings and the last session ----------
 // eng27: V3.27 makes the graphics chip the default once (the finder's run is now set up once and replayed, which stops
 // the build-up that made Safari close the page); a crash there still switches back to the processor, and that sticks
-function save() { try { localStorage.setItem(KEY, JSON.stringify({ ft: A.ft, lastSess: A.lastSess, engine: A.engine, game: A.game, view: A.view, coachStyle: A.coachStyle, eng27: true })); } catch (e) { } }
-try { const d = JSON.parse(localStorage.getItem(KEY) || 'null'); if (d) { if ([7, 8, 9].includes(d.ft)) A.ft = d.ft; A.lastSess = d.lastSess || null; if (d.engine === 'gpu') A.engine = 'gpu'; if (d.game === 8) A.game = 8; if (d.view === 'top') A.view = 'top'; if (d.coachStyle === 'review') A.coachStyle = 'review'; }
+function save() { try { localStorage.setItem(KEY, JSON.stringify({ ft: A.ft, lastSess: A.lastSess, engine: A.engine, game: A.game, view: A.view, coachTime: A.coachTime || 0, eng27: true })); } catch (e) { } }
+try { const d = JSON.parse(localStorage.getItem(KEY) || 'null'); if (d) { if ([7, 8, 9].includes(d.ft)) A.ft = d.ft; A.lastSess = d.lastSess || null; if (d.engine === 'gpu') A.engine = 'gpu'; if (d.game === 8) A.game = 8; if (d.view === 'top') A.view = 'top'; if ([0, 30, 60, 120].includes(d.coachTime)) A.coachTime = d.coachTime; }
   if ((!d || !d.eng27) && navigator.gpu) A.engine = 'gpu'; } catch (e) { }
 // ---------- crash notes: a few words in the phone's storage after every step, so if Safari closes the page we know where ----------
 // (V3.0 on the owner's iPhone: Safari closed the page seconds after the ball finder started on the graphics chip; the same
@@ -4695,10 +4730,12 @@ function renderHome() {
   // the game for Play a rack (V3.9.0): 9-ball, or 8-ball (all fifteen balls; the rack is over when the 8 goes in)
   const sfg = $('#segFargo'); if (sfg) { sfg.innerHTML = ''; for (const v of [300, 400, 500, 600, 700]) { const b = document.createElement('button'); b.textContent = String(v); b.className = Math.abs(fargo() - v) < 50 ? 'on' : ''; b.onclick = () => { try { localStorage.setItem(FG_KEY, String(v)); } catch (e) { } renderHome(); }; sfg.appendChild(b); } }
   // (V4.1, owner Dec 27 20:15: a clean top view of the table for coaching, chosen here before play, no button during it)
-  const scs = $('#segCoachStyle'); if (scs) { scs.innerHTML = ''; for (const [v, l] of [['live', 'Show me how a pro plays it'], ['review', 'Make me better']]) { const b = document.createElement('button'); b.textContent = l; b.className = (A.coachStyle || 'live') === v ? 'on' : ''; b.onclick = () => { A.coachStyle = v; save(); renderHome(); }; scs.appendChild(b); } const sh0 = $('#segViewWrap'); if (sh0) sh0.hidden = A.coachStyle === 'review'; }
+  // (V4.7, owner Dec 28 00:42-00:49: "I've got an hour ... the coach builds that hour session"): how much time, picked here
+  const sct = $('#segCoachTime'); if (sct) { sct.innerHTML = ''; for (const [v, l] of [[0, 'Just play'], [30, '30 min'], [60, '1 hour'], [120, '2 hours']]) { const b = document.createElement('button'); b.textContent = l; b.className = (A.coachTime || 0) === v ? 'on' : ''; b.onclick = () => { A.coachTime = v; save(); renderHome(); }; sct.appendChild(b); }
+    const h = $('#coachTimeHint'); if (h) h.textContent = A.coachTime ? 'The coach builds the session: drills for what you are working on and racks to test it in play, in the order it thinks is best for you today. It keeps going if you do.' : 'Racks with the coach: its plan before each shot, and the review after.'; }
   const sv = $('#segView'); if (sv) { sv.innerHTML = ''; for (const [v, l] of [['cam', 'Camera picture'], ['top', 'Top view']]) { const b = document.createElement('button'); b.textContent = l; b.className = (A.view || 'cam') === v ? 'on' : ''; b.onclick = () => { A.view = v; save(); renderHome(); }; sv.appendChild(b); } }
   const sg = $('#segGame'); if (sg) { sg.innerHTML = ''; for (const g of [9, 8]) { const b = document.createElement('button'); b.textContent = g + '-ball'; b.className = g === (A.game || 9) ? 'on' : ''; b.onclick = () => { A.game = g; save(); renderHome(); }; sg.appendChild(b); } }
-  const gb = $('#goBtn small'); if (gb) gb.textContent = 'Just track my game. ' + (A.game === 8 ? '8-ball, all fifteen balls: made balls, scratches, runs; the rack is over when the 8 goes in or only the cue ball is left.' : '9-ball: made balls, scratches, the first ball hit, runs; the rack is done by itself when only the cue ball is left.');
+  const gb = $('#goBtn small'); if (gb) gb.textContent = (A.game === 8 ? '8-ball, all fifteen balls: made balls, scratches, runs; the rack is over when the 8 goes in or only the cue ball is left.' : '9-ball: made balls, scratches, the first ball hit, runs; the rack is done by itself when only the cue ball is left.');
   const se = $('#segEng'); if (se) { se.innerHTML = ''; for (const [v, l] of [['cpu', 'Processor'], ['gpu', 'Graphics chip']]) { const b = document.createElement('button'); b.textContent = l; b.className = v === A.engine ? 'on' : ''; b.onclick = () => { A.engine = v; save(); renderHome(); }; se.appendChild(b); } }
   const eh = $('#engHint'); if (eh) eh.textContent = A.engine === 'gpu' ? 'About 4 times faster. If Safari closes the page here, the app goes back to the processor by itself.' : 'Steady. ' + (window.crossOriginIsolated ? 'Uses several cores.' : 'One core: reload the page once if this stays.');
   if (CRASH) { $('#crashCard').hidden = false; $('#crashText').textContent = 'V' + String(CRASH.version || '').replace(/^V/, '') + ' stopped after ' + (CRASH.secs || 0) + ' s and ' + (CRASH.looks || 0) + ' looks, on the ' + (CRASH.engine === 'webgpu' ? 'graphics chip' : CRASH.engine === 'wasm' ? 'processor (' + (CRASH.threads || 1) + ' core' + ((CRASH.threads || 1) > 1 ? 's' : '') + ')' : 'way in') + ', while ' + ({ look: 'looking at the table', done: 'between looks', start: 'starting', camera: 'starting the camera', finder: 'starting the ball finder', table: 'finding the table' }[CRASH.step] || CRASH.step) + '.' + (CRASH.engine === 'webgpu' ? ' The processor is selected now.' : ''); }
@@ -4756,7 +4793,7 @@ async function renderGate() {
 renderGate();
 $('#goBtn').onclick = () => start('play');
 $('#pracBtn').onclick = () => start('practice');
-$('#coachBtn').onclick = () => start('coach');
+$('#coachBtn').onclick = () => { if (A.coachTime) A.pending = { kind: 'plan', mins: A.coachTime }; start('coach'); };
 $('#tchkBtn').onclick = () => start('tablecheck');
 // V4.0 (owner, Dec 27: rebuild the menus to reflect what the owner wants; Nov 3: the player says what they are doing in the
 // menu first, then never has to touch the phone): a drill, the BU Exam or a stroke test is picked on the home screen; the
@@ -4795,8 +4832,8 @@ function strokeMenuHtml() {
 }
 // the pick made on the home screen, started once the table is found
 function runPending() {
-  const p = A.pending; A.pending = null; if (!p) return; dbg('pending', p);
-  if (p.kind === 'drill') drillStart(p.id, p.round); else if (p.kind === 'bu') buStart(p.which); else if (p.kind === 'stest' && A.mode === 'coach') { stStart(p.test); toast(TESTS[p.test].name + ': ' + TESTS[p.test].say(TESTS[p.test].steps[0]), 6000); }
+  tipHide(); const p = A.pending; A.pending = null; if (!p) return; dbg('pending', p);
+  if (p.kind === 'plan') planBegin(p.mins); else if (p.kind === 'drill') drillStart(p.id, p.round); else if (p.kind === 'bu') buStart(p.which); else if (p.kind === 'stest' && A.mode === 'coach') { stStart(p.test); toast(TESTS[p.test].name + ': ' + TESTS[p.test].say(TESTS[p.test].steps[0]), 6000); }
 }
 $('#dbgHome').onclick = () => saveDebug($('#dbgHome'));
 function homeMsg(t, bad) { const m = $('#homeMsg'); m.textContent = t || ''; m.classList.toggle('bad', !!bad); }
@@ -4861,10 +4898,10 @@ async function start(mode) {
   // page kept the one from before that: Nov 9 21:33, the power test session went home and its log never came along)
   if (A.sess && DBG.ev.length) dbgPersist(); try { PREV = JSON.parse(localStorage.getItem(KEY + '.dbg') || 'null'); } catch (e) { }
   DBG.t0 = Date.now(); DBG.ev = []; DBG.looks = []; DBG.drop = 0; A.pics.clear(); A.taps = []; A.nShots = 0; A.looks = 0;
-  A.rackOver = false; A.rackStill = 0; A.rackBreak = false;
+  A.rackOver = false; A.rackStill = 0; A.rackBreak = false; A.plan = null; A.cool = 0;
   A.P = makeP(A.ft); A.tk = makeTracker(A.P, Object.assign(TK_OPTS(A.mode), { stance: stanceAt, shallow: shallowGet() })); A.sess = { t0: Date.now(), sid: DBG.t0, version: VERSION, ft: A.ft, mode: A.mode, game: A.mode === 'play' ? (A.game || 9) : null, shots: [], rack: 1, rackOpen: false }; $('#rackBtn').hidden = A.mode !== 'play'; $('#rejectBtn').hidden = true; A.strokeCheck = false; A.drill = null; $('#drillTag').hidden = true; A.sess.drillTries = []; A.handsN = 0; A.handsT = 0; A.drillReadyOf = new Map(); A.drillStOf = new Map();
   STORE.begin(DBG.t0, { t0: DBG.t0, version: VERSION, ft: A.ft }); WATCH.nClips = 0; A.diaFit = null; A.ballZ = ballZ();
-  $('#home').hidden = true; $('#sum').hidden = true; $('#cam').hidden = false; A.phase = 'boot'; A.frozen = false; A.findN = 0; A.live = true; setStatus('Starting the camera…');
+  $('#home').hidden = true; $('#sum').hidden = true; $('#cam').hidden = false; tipShow(); A.phase = 'boot'; A.frozen = false; A.findN = 0; A.live = true; setStatus('Starting the camera…');
   dbg('start', { mode: A.mode, ft: A.ft, version: VERSION, engine: A.engine, isolated: !!window.crossOriginIsolated, ballZ: A.ballZ }); CRASH = null; $('#crashCard').hidden = true; crumb('start');
   // the weights (10 MB) download while the table is found
   DET.prefetch(BASE, 'models/v3/finder-v1.weights', (g, t) => { A.dl = t ? g / t : 0; }).catch(e => dbg('error', { m: 'weights ' + String(e).slice(0, 100) }));
@@ -4875,6 +4912,7 @@ async function start(mode) {
   crumb('table'); wakeLock(); requestAnimationFrame(drawLoop); findTable();
 }
 function goHome() {
+  tipHide(); A.plan = null;
   topPage(false); $('#drillTag').hidden = true; A.live = false; A.phase = 'home'; dbgPersist(); if (A.sess) logStore(); endSession(); endCrumb();
   if (A.stream) A.stream.getTracks().forEach(t => { try { t.stop(); } catch (e) { } }); A.stream = null;
   try { if (wl) wl.release(); } catch (e) { } wl = null;
@@ -5238,6 +5276,7 @@ function onShotEnd(sh) {
   A.pathClearAt = performance.now() + 1000; // (the shot ends 1.2 s after the balls rest: the paths go about 2 s after; owner, Nov 3)
   sh.paths = pathsRow(sh); try { clothAdd(sh); } catch (e) { } const row = shotRow(sh); if (A.sess.rackOpen) { A.sess.rackOpen = false; if (A.sess.shots.length) A.sess.rack++; }
   A.sess.shots.push(Object.assign({ n: sh.n, rack: A.sess.rack, cue: sh.cueNum, first: sh.firstNum, made: row.made, scratch: sh.scratch, break: sh.break, t: Date.now() }, REVIEW.shotDetail(sh), STK.of.has(sh.n) ? { stroke: STK.of.get(sh.n) } : {}));
+  try { Object.assign(A.sess.shots[A.sess.shots.length - 1], shotTempo(sh)); } catch (e) { }
   dbg('shot_end', { n: sh.n, made: row.made, scratch: sh.scratch, first: sh.firstNum });
   if (A.bu && A.buReadyOf && A.buReadyOf.has(sh.n)) { const q = A.buReadyOf.get(sh.n); setTimeout(() => buScore(sh, q), 2500); }
   if (A.drill && A.drill.st) { const st = A.drill.st; A.drillStOf.set(sh.n, st); setTimeout(() => drillScore(sh, st), 2500); }
@@ -5262,12 +5301,13 @@ function onShotEnd(sh) {
   // for 3 s with the cue ball and a ball on it (rackCheck)
   if (A.mode === 'coach' && A.rackOver) { row1.notShot = 'rack'; dbg('rack_move', { n: sh.n }); }
   else if (A.mode === 'coach' && A.rackBreak) { A.rackBreak = false; row1.brk = true; dbg('rack_break', { n: sh.n }); }
-  else if (A.mode === 'coach' && !A.stest) coachShotEnd(sh, row, row1);
+  else if (A.mode === 'coach' && !A.stest) { coachShotEnd(sh, row, row1); try { tempoCheck(A.sess.shots.length); } catch (e) { } }
   if (A.mode === 'coach' && !A.rackOver && (row.made.some(m => m.num === 9) || (row.made.length && !A.tk.balls().some(b => b.num != null && b.num > 0)))) { A.rackOver = true; A.rackStill = 0; dbg('rack_over', { n: sh.n }); }
   const inTest = !!A.stest; if (inTest) stShot(sh, row);
   // (V3.28: while a ball of this shot is out of sight and not yet settled, the line waits for it, up to 2 s, so it is said
   // once and right instead of "nothing in" then "the 4 went in too" a second later: Dec 26 19:59, shots 5 and 7)
   if (row1.notShot !== 'setup' && row1.notShot !== 'rack' && !dt && !inTest && !A.drill && !A.bu) { if (lateOpen(sh)) A.toastWait = { n: sh.n, sh, row: row1, until: performance.now() + 2000 }; else shotToast(row1); } // (V3.22: a drill says Made or Missed itself, after the late check; Nov 16 18:11 it said "nothing in" first) // (a stroke test says its own words) // (a drill shot scored early has said its result already)
+  if (A.plan) setTimeout(() => { try { planTick(); } catch (e) { dbg('error', { m: 'plan ' + String(e).slice(0, 100) }); } }, 3200);
   if (A.sess.shots.length % 3 === 0) { A.lastSess = A.sess; save(); }
 }
 // the shot's line (no tap to correct it: owner, Nov 3, no buttons while playing; what the app gets wrong is found in the
@@ -5457,8 +5497,8 @@ function statusRun() {
   const sub = [sure ? sure + ' named' : '', uns ? uns + ' unsure' : '', none ? none + ' not named yet' : '', hid ? hid + ' hidden' : '', ms ? ms + ' ms a look' + (DET.ep === 'webgpu' ? ' (graphics chip)' : ' (' + DET.threads() + ' core' + (DET.threads() > 1 ? 's' : '') + ')') : ''].filter(Boolean).join(' · ');
   if (STEADY.lost) { setStatus('The phone moved too far to follow', 'Set it back, or Menu, then Find the table again'); return; }
   // (V4.5, owner Dec 28: the tracking details are for the debug file, not the player, in Coach me)
-  if (A.mode === 'coach') { setStatus(A.rackOver ? 'Racking: the next shot counts once the table is still' : head, ''); return; }
-  setStatus(head, sub + (none && tk.S.phase !== 'shot' ? ' · tap a ball to name it' : ''));
+  // (V4.7, owner Dec 28 00:57: the data he does not need is off the screen in every mode; it is all in the debug file)
+  void sub; setStatus(A.rackOver ? 'Racking: the next shot counts once the table is still' : head, A.plan && A.plan.cur ? A.plan.cur.label : '');
 }
 
 // ---------- the watcher (V3.1.0): every camera frame, a small copy of the table and the space above it ----------
@@ -5574,7 +5614,7 @@ function watchFrame() {
   for (const c of W.clips) if (!c.done && t <= c.until && (A.strokeCheck || W.fc % 2 === 0)) c.frames.push(fr);
   for (const c of W.clips) if (!c.done && t > c.until) clipEnd(c);
   W.clips = W.clips.filter(c => !c.done);
-  if (A.mode === 'coach' && A.view === 'top' && A.coachStyle !== 'review' && performance.now() - CUEL.t > 500) { CUEL.t = performance.now(); try { cueLie(t); } catch (e) { if (!CUEL.err) { CUEL.err = 1; dbg('error', { m: 'cue lie ' + String(e && e.message || e).slice(0, 120) }); } } }
+  if (A.mode === 'coach' && A.view === 'top' && performance.now() - CUEL.t > 500) { CUEL.t = performance.now(); try { cueLie(t); } catch (e) { if (!CUEL.err) { CUEL.err = 1; dbg('error', { m: 'cue lie ' + String(e && e.message || e).slice(0, 120) }); } } }
   try { strokeFrame(img, t); } catch (e) { if (!STK.err) { STK.err = 1; dbg('error', { m: 'stroke ' + String(e && e.message || e).slice(0, 120) }); } }
   try { folFrame(img, t0 / 1000); } catch (e) { if (!FOL.err) { FOL.err = 1; dbg('error', { m: 'follow ' + String(e && e.message || e).slice(0, 120) }); } }
   W.n++; W.ms += performance.now() - t0; W.nc += fr.nc; W.ch += fr.ch;
@@ -5765,7 +5805,7 @@ function drillScore(sh, st, early) {
   // three at each step, in order, made or missed (owner, Nov 3: progressive kept him from getting on; it may come back
   // as a choice); after the last step the drill is done
   // (V3.22: the cut as the balls were really set, when it is off what the step asked)
-  dbg('drill', t); fx(r.made ? 'ok' : 'no'); const res = (r.made ? 'Made' : r.pocketed && r.stopped === false ? 'In, but the cue ball did not stop' : 'Missed') + (r.cut != null && DRILL.byId(D.id).kind !== 'bank' && DRILL.byId(D.id).kind !== 'stop' && Math.abs(r.cut - st.value) >= 3 ? ' (' + r.cut + '° as set)' : '');
+  dbg('drill', t); try { famDrill(D.id, r.made); } catch (e) { } fx(r.made ? 'ok' : 'no'); const res = (r.made ? 'Made' : r.pocketed && r.stopped === false ? 'In, but the cue ball did not stop' : 'Missed') + (r.cut != null && DRILL.byId(D.id).kind !== 'bank' && DRILL.byId(D.id).kind !== 'stop' && Math.abs(r.cut - st.value) >= 3 ? ' (' + r.cut + '° as set)' : '');
   D.n = (D.n || 0) + 1; if (D.n >= DRILL.PER) { D.n = 0; D.level++; }
   // (the cut ladder: after its last step, the next round, a diamond further out)
   const dd = DRILL.byId(D.id); if (dd.rounds && D.level >= dd.levels.length && D.round < dd.rounds.length - 1) {
@@ -6294,7 +6334,7 @@ function drawLoop() {
   if ((A.phase === 'run' || A.phase === 'load') && A.cam) { drawDrill(c, S2); drawBU(c, S2); drawTC(c, S2); }
   if (A.pathClearAt && performance.now() > A.pathClearAt) { PATH.clear(); A.pathClearAt = null; }
   if (A.phase !== 'run' || !A.tk || !A.cam) { topPage(false); return; }
-  const topNow = A.mode === 'coach' && (A.view === 'top' || A.coachStyle === 'review') && !A.stest; topPage(topNow);
+  const topNow = A.mode === 'coach' && A.view === 'top' && !A.stest; topPage(topNow);
   if (topNow) { drawTop(c, F); return; }
   if (A.mode === 'coach') drawCoach(c, S2, F);
   drawBalls(c, S2, F);
@@ -6535,6 +6575,9 @@ function coachShotEnd(sh, row, row1) {
   // (V4.4: a shot set up again from the review, "Set it up": the same balls within 3 in each, from the last 3 days)
   try { const rt = A.retry || JSON.parse(localStorage.getItem(KEY + '.retry') || 'null'), bs = st.balls || [];
     if (rt && Date.now() - rt.t < 3 * 864e5 && rt.balls.length === bs.length && rt.balls.every(q => bs.some(b => b.n === q[0] && Math.hypot(b.x - q[1], b.y - q[2]) < 3))) { c.retryOf = { sid: rt.sid, n: rt.n }; dbg('coach_retry', { n: sh.n, of: c.retryOf }); } } catch (e) { }
+  // (V4.7: the shot's family: the coach's own, or for his own way the coach's best plan for the pocket he went for)
+  try { const alt = c.tried === 'other' && c.otherPocket != null && p.path && p.path.alts ? p.path.alts.find(a => a.pocket === c.otherPocket && a.kind === 'pot') : null;
+    c.fam = c.tried === 'plan' ? p.path && p.path.stroke && p.path.stroke.fam : alt ? alt.fam : null; if (c.fam && c.tried) famAdd(c.fam, c.madeA, c.tried === 'plan' && (c.landed === 'green' || c.landed === 'yellow'), 'game'); } catch (e) { }
   row1.coach = c; dbg('coach_shot', Object.assign({ n: sh.n }, c)); setTimeout(() => coachSay(c), 2300);
   fitStart(sh, p, c, st.balls);
 }
@@ -6578,7 +6621,8 @@ function touchWord(q) { return q == null ? null : q >= 1.6 ? 'Way too hard' : q 
 // V4.4 (owner, Dec 27 23:10: "you click coaching in the UI, and then you put live coach or coaching review. If it's coaching
 // review, then you only get the 2D table view ... the balls on the table, and you get the result"): in Coaching review the
 // coach plans every shot in the background and shows nothing during play; after the session each shot is reviewed
-const coachQuiet = () => A.mode === 'coach' && A.coachStyle === 'review';
+// (V4.7, owner Dec 28 00:34: one coach, not modes: the plan before each shot, and the review after; the quiet style is gone)
+const coachQuiet = () => false;
 function coachSay(c) {
   if (!c || A.mode !== 'coach' || A.stest || c.shot === 'safety' || coachQuiet()) return;
   const cut = c.fit && c.fit.cut, q = c.compare ? c.compare.travel : null, tw = c.madeA || cut ? touchWord(q) : null;
@@ -6880,7 +6924,137 @@ function coachOpts() {
   // (V4.0: how well the ball positions read on this table, from the table check with balls: the plan's leaves are judged
   // with that much doubt; without a check, about twice the checked figure)
   const bz = bzGet(); o.posSd = bz && bz.rms > 0.1 && bz.rms < 1 ? bz.rms : 0.55;
+  try { o.fam = famOpts(); } catch (e) { }
+  // (V4.7: after the frustration pattern, 4 shots planned as if his speed were 40% less sure)
+  if (A.cool && A.sess && A.cool > A.sess.shots.length) o.speedSd = Math.min(0.28, (o.speedSd || 0.12) * 1.4);
   return o;
+}
+// ---------- shot families (V4.7, owner Dec 28 00:34-00:41) ----------
+// Every coached shot played the coach's way (or his own way, read as the coach's best plan for the pocket he went for) is
+// kept under its family (COACH.famOf). A family where he makes under half of his last 15 (10 at least) is being built:
+// the planner counts its plans 8% less, so a forgiving plan nearly as good wins. Two in three made or better: pushed, the
+// pro shot in full. A push that fails (under 45% of the 12 since) rolls back to building, and the review says which drill
+// helps; drill results for the family (2 in 3 of the last 9) or his game results (the same rule) start the push again:
+// drills are a shortcut, not a gate (owner, 00:41). A broad family with 25 shots at 70% splits by the cut (full, medium,
+// thin); if the split family's last 20 fall under half it goes back to broad.
+const FAM_KEY = KEY + '.fam', FAM_DRILL = { stun: 'stop', bank: 'bank' }, FAM_WORD = { stun: 'stun shots', draw: 'draw shots', follow: 'follow and rolling-ball shots', bank: 'banks and kicks', safety: 'safeties' };
+const famWord = k => { const [b, c] = String(k).split('-'); return (FAM_WORD[b] || b) + (c ? ' (' + c + ' cuts)' : ''); };
+function famGet() { try { const f = JSON.parse(localStorage.getItem(FAM_KEY) || 'null'); if (f && f.f && Array.isArray(f.split)) return f; } catch (e) { } return { f: {}, split: [] }; }
+function famPut(F) { try { localStorage.setItem(FAM_KEY, JSON.stringify(F)); } catch (e) { } }
+const famRate = (r, n) => { const q = (r || []).slice(-n); return q.length ? q.reduce((a, x) => a + x[1], 0) / q.length : null; };
+function famState(F, k) {
+  const e = F.f[k]; if (!e) return; const g = e.r || [], d = e.d || [], was = e.st || 'new';
+  if (g.length >= 10) { const r15 = famRate(g, 15), since = e.pushQ != null ? g.filter(x => (x[3] || 0) >= e.pushQ) : [];
+    if (was === 'push' && since.length >= 12 && famRate(since, 12) < 0.45) { e.st = 'build'; e.rb = Date.now(); e.rbQ = e.q || 0; }
+    else if (was !== 'push' && r15 >= 0.65) { e.st = 'push'; e.pushAt = Date.now(); e.pushQ = e.q || 0; e.by = 'game'; }
+    else if (was === 'new' && r15 < 0.5) e.st = 'build'; }
+  if (e.st === 'build') { const dd = d.filter(x => e.rbQ == null || (x[3] || 0) >= e.rbQ); if (dd.length >= 6 && famRate(dd, 9) >= 0.67) { e.st = 'push'; e.pushAt = Date.now(); e.pushQ = e.q || 0; e.by = 'drill'; } }
+  if (e.st !== was) dbg('fam_state', { k, from: was, to: e.st, by: e.by || null, n: g.length, r15: famRate(g, 15) });
+  // the split: a broad family he is steady in opens up by cut; back to broad when the split ones drop
+  const b = k.split('-')[0];
+  if (k === b && ['stun', 'draw', 'follow'].includes(b) && !F.split.includes(b) && g.length >= 25 && famRate(g, 20) >= 0.7) { F.split.push(b); dbg('fam_split', { k: b }); }
+  if (k !== b && F.split.includes(b)) { const all = Object.keys(F.f).filter(x => x.startsWith(b + '-')).flatMap(x => F.f[x].r || []).sort((x, y) => x[0] - y[0]); if (all.length >= 20 && famRate(all, 20) < 0.5) { F.split = F.split.filter(x => x !== b); dbg('fam_unsplit', { k: b }); } }
+}
+function famAdd(k, made, shape, src) {
+  if (!k) return; const F = famGet(), e = F.f[k] || (F.f[k] = { r: [], d: [], st: 'new' }); e.q = (e.q || 0) + 1; const row = [Date.now(), made ? 1 : 0, shape ? 1 : 0, e.q];
+  (src === 'drill' ? e.d : e.r).push(row); if (e.r.length > 80) e.r = e.r.slice(-80); if (e.d.length > 60) e.d = e.d.slice(-60);
+  // (a drill counts toward the families it trains: the stop shot for stun, the bank for banks, the cut drills for every
+  // family being built)
+  famState(F, k); famPut(F);
+}
+function famDrill(id, made) {
+  const F = famGet(), ks = id === 'stop' ? Object.keys(F.f).filter(k => k.split('-')[0] === 'stun') : id === 'bank' ? ['bank'] : Object.keys(F.f).filter(k => F.f[k].st === 'build' && !/bank|safety/.test(k));
+  for (const k of ks.length ? ks : id === 'stop' ? ['stun'] : []) { const e = F.f[k] || (F.f[k] = { r: [], d: [], st: 'new' }); e.q = (e.q || 0) + 1; e.d.push([Date.now(), made ? 1 : 0, 0, e.q]); if (e.d.length > 60) e.d = e.d.slice(-60); famState(F, k); }
+  famPut(F);
+}
+function famOpts() { const F = famGet(), w = {}; for (const k in F.f) if (F.f[k].st === 'build') w[k] = 0.92; return { w, split: F.split.slice() }; }
+
+// ---------- tempo (V4.7, owner Dec 28 00:51-00:53) ----------
+// The time from the balls stopping to his next stroke, and how hard he hit (the cue ball's speed off the tip), from every
+// shot. No questions during play: in Coach me, when the last 4 shots came quicker than his usual (under 0.7 of it), harder
+// (over 1.2) and 3 of them missed, the frustration pattern he described, the coach treats his speed as less sure for the
+// next 4 shots, so its plans are the forgiving ones. Quick with the balls going in is left alone (it may be rhythm).
+function shotTempo(sh) {
+  const prev = A.tk.S.shots.filter(x => x.n < sh.n && x.t1 != null).pop(), tempo = prev && sh.t0 != null ? sh.t0 - prev.t1 : null;
+  const cp = (sh.paths || []).find(p => p.key === sh.cueKey), q = cp && cp.p; let pace = null;
+  if (q && q.length >= 2) { const i = q.findIndex(z => z[0] - q[0][0] >= 0.3); if (i > 0) pace = Math.hypot(q[i][1] - q[0][1], q[i][2] - q[0][2]) / (q[i][0] - q[0][0]); }
+  return { tempo: tempo != null && tempo > 0.8 && tempo < 120 ? +tempo.toFixed(1) : null, pace: pace != null && pace > 2 ? Math.round(pace) : null };
+}
+function tempoCheck(n) {
+  const sh = A.sess.shots.filter(x => !x.notShot && x.coach && x.tempo != null && x.pace != null); if (sh.length < 6) return;
+  const med = a => { const b = a.slice().sort((x, y) => x - y); return b[b.length >> 1]; }, last = sh.slice(-4), base = sh.slice(0, -4);
+  const prof = (() => { try { const a = JSON.parse(localStorage.getItem(KEY + '.profile') || '[]'); const t = a.map(x => x.tempo).filter(Boolean), p = a.map(x => x.pace).filter(Boolean); return { t: t.length >= 2 ? med(t) : null, p: p.length >= 2 ? med(p) : null }; } catch (e) { return {}; } })();
+  const uT = base.length >= 6 ? med(base.map(x => x.tempo)) : prof.t, uP = base.length >= 6 ? med(base.map(x => x.pace)) : prof.p; if (!uT || !uP) return;
+  const quick = med(last.map(x => x.tempo)) < 0.7 * uT, hard = med(last.map(x => x.pace)) > 1.2 * uP, miss = last.filter(x => x.coach && !x.coach.madeA).length >= 3;
+  if (quick && hard && miss && !(A.cool > n)) { A.cool = n + 4; dbg('tempo_cool', { n, tempo: med(last.map(x => x.tempo)), usual: uT, pace: med(last.map(x => x.pace)), usualPace: uP }); }
+}
+// ---------- tips while it loads (V4.7, owner Dec 28 00:54: "like a loading screen for a game ... these little tips") ----------
+// From his own data: the profile's lines, his families (pushed, rolled back, being built) and his tempo. A general tip
+// only while there is nothing of his yet. Shown while the camera starts and the table is found; gone once play starts.
+const TIPS_GEN = ['Pick the spot on the next ball you want, then the speed that gets there: position is speed first, spin second.', 'A rolling ball goes about a third of the way the cut sends it; stun sends it along the tangent line.', 'Play into the line of the next shot, not across it: being a little long or short still leaves a shot.', 'On a long shot, a softer stroke makes the pocket bigger.'];
+function tipsMine() {
+  const out = []; try { const F = famGet(); for (const k in F.f) { const e = F.f[k], r = famRate(e.r, 15);
+      if (e.st === 'push') out.push('Your ' + famWord(k) + ' have come on' + (e.by === 'drill' ? ' in drills' : '') + ': the coach will give you the pro shot on those now.');
+      else if (e.st === 'build' && e.rb) out.push('Your ' + famWord(k) + ' were pushed too soon, so the coach is playing them safer for now.' + (FAM_DRILL[k.split('-')[0]] ? ' The ' + DRILL.byId(FAM_DRILL[k.split('-')[0]]).name + ' drill brings the push back sooner.' : ''));
+      else if (e.st === 'build' && r != null) out.push('The coach is building your ' + famWord(k) + ': forgiving plans first, the harder ones as your makes go up.'); }
+    if (typeof profWords === 'function' && A.lastSess) out.push(...profWords(A.lastSess).lines.filter(l => !/^Tonight/.test(l))); } catch (e) { }
+  return out;
+}
+function tipShow() { const el = $('#tipLine'); if (!el) return; const m = tipsMine(), all = m.length ? m : TIPS_GEN; el.innerHTML = '<b>' + (m.length ? 'From your game' : 'Tip') + '</b><br>' + all[Math.floor(Math.random() * all.length)]; el.hidden = false; dbg('tip', { mine: !!m.length }); }
+function tipHide() { const el = $('#tipLine'); if (el) el.hidden = true; }
+
+// ---------- the coach's session plan (V4.7, owner Dec 28 00:42-00:50) ----------
+// "I've got an hour ... the coach builds that hour session": a queue of blocks, each 15 minutes or less (nobody wants an
+// hour of one shot): drill blocks of 9 shots, and racks with the coach to test it in play. The coach decides the order:
+// a warm-up first when he has not played for 12 hours (the cut ladder, close in), then the drill for the family it is
+// building that is furthest behind, then racks; then the next drill, racks, and so on. It keeps going past the time he
+// picked (it only says when the time is up), and puts the most useful work first in case he stops early. Each drill is
+// set a little too hard: one level up after 2 in 3 made, one down after 1 in 3 or less (KEY.drlv). Inside a drill block,
+// struggle that is getting somewhere (misses, but more made in the second half) keeps him there; 4 misses in a row with
+// no improvement is pointless struggle: an easier version for 4 shots, then racks, and the drill comes back later.
+// No buttons: the next block starts by itself, said on the screen.
+const DRLV_KEY = KEY + '.drlv';
+function drlv() { try { return JSON.parse(localStorage.getItem(DRLV_KEY) || '{}') || {}; } catch (e) { return {}; } }
+function drlvSet(id, v) { const d = drlv(); d[id] = v; try { localStorage.setItem(DRLV_KEY, JSON.stringify(d)); } catch (e) { } }
+function planDrills() {
+  // the drills for the families being built, furthest behind first; then the ones that keep every family sharp
+  const F = famGet(), want = Object.keys(F.f).filter(k => F.f[k].st === 'build').sort((a, b) => (famRate(F.f[a].r, 15) || 0) - (famRate(F.f[b].r, 15) || 0)).map(k => FAM_DRILL[k.split('-')[0]] || 'cut');
+  return [...new Set(want.concat(['cut', 'stop', 'thin', 'bank']))];
+}
+function planBegin(mins) {
+  if (!A.tk) return; let last = 0; try { last = Math.max(0, ...REVIEW.history().map(x => x.t0 || 0).filter(t => t < A.sess.t0)); } catch (e) { }
+  const cold = !last || Date.now() - last > 12 * 3600e3;
+  A.plan = { mins, t0: Date.now(), queue: [], done: [], drills: planDrills(), di: 0, said: false };
+  if (cold) A.plan.queue.push({ kind: 'drill', id: 'cut', round: 0, shots: 6, warm: true });
+  dbg('plan_begin', { mins, cold, drills: A.plan.drills }); planNext();
+}
+function planFill() { const P = A.plan; if (P.queue.length) return; const last = P.done[P.done.length - 1];
+  if (last && last.kind === 'drill') P.queue.push({ kind: 'racks', min: 12 });
+  else { const id = P.back && P.back.length ? P.back.shift() : P.drills[P.di++ % P.drills.length]; P.queue.push({ kind: 'drill', id, shots: 9 }); } }
+function planNext() {
+  const P = A.plan; if (!P) return; if (P.cur) P.done.push(Object.assign({ end: Date.now() }, P.cur)); planFill(); const b = P.cur = P.queue.shift(); b.t0 = Date.now(); b.tries0 = (A.sess.drillTries || []).length;
+  if (b.kind === 'drill') { const dd = DRILL.byId(b.id), lv = drlv()[b.id] || 0; const round = dd.rounds ? (b.round != null ? b.round : Math.min(dd.rounds.length - 1, lv)) : 0;
+    drillStart(b.id, round); if (!dd.rounds && A.drill) { A.drill.level = Math.min(Math.max(0, dd.levels.length - 3), b.level != null ? b.level : lv); drillSetup(); }
+    A.sess.mode = 'coach'; b.label = (b.warm ? 'Warm-up: ' : '') + dd.name + ', ' + b.shots + ' shots';
+    toast((P.done.length ? 'Next: ' : 'First: ') + b.label + '. ' + (b.warm ? 'You haven\'t played for a while, so an easy start.' : b.easy ? 'A little easier for a few shots, then on.' : 'Set the balls on the X marks.'), 7000); }
+  else { drillStop(); A.mode = 'coach'; A.sess.mode = 'coach'; CO.plan = null; CO.sig = ''; CO.atStart = null; Object.assign(A.tk.O, { practice: true, autoRack: false, rackNew: false }); b.label = 'Racks with the coach, about ' + b.min + ' min';
+    toast('Next: ' + b.label + '. Rack them up; the coach plans each shot.', 7000); }
+  dbg('plan_block', { kind: b.kind, id: b.id || null, shots: b.shots || null, min: b.min || null, warm: !!b.warm, easy: !!b.easy });
+}
+function planTick() {
+  const P = A.plan, b = P && P.cur; if (!b) return; const mins = (Date.now() - P.t0) / 60000;
+  if (!P.said && P.mins && mins >= P.mins) { P.said = true; toast('That\'s your ' + (P.mins >= 60 ? P.mins / 60 + ' hour' + (P.mins > 60 ? 's' : '') : P.mins + ' minutes') + '. The coach keeps going if you do.', 6000); dbg('plan_time', { mins: Math.round(mins) }); }
+  if (b.kind === 'drill') { const ts = (A.sess.drillTries || []).slice(b.tries0).filter(t => t.id === b.id); if (!ts.length) return;
+    // a cold start that is going badly gets 3 more easy shots, once
+    if (b.warm && ts.length === 4 && ts.filter(t => t.made).length <= 1 && !b.more) { b.more = true; b.shots += 3; dbg('plan_warm_more', {}); return; }
+    const half = Math.floor(ts.length / 2), rate = a => a.length ? a.filter(t => t.made).length / a.length : 0;
+    if (!b.easy && !b.warm && ts.length >= 6 && ts.slice(-4).every(t => !t.made) && rate(ts.slice(half)) <= rate(ts.slice(0, half))) {
+      dbg('plan_struggle', { id: b.id, tries: ts.length, made: ts.filter(t => t.made).length }); P.back = (P.back || []).concat([b.id]);
+      const dd = DRILL.byId(b.id), lv = drlv()[b.id] || 0; P.queue.unshift({ kind: 'drill', id: b.id, shots: 4, easy: true, round: dd.rounds ? Math.max(0, lv - 1) : undefined, level: dd.rounds ? undefined : 0 }, { kind: 'racks', min: 10 }); return planNext(); }
+    if (ts.length >= b.shots) { const mk = ts.filter(t => t.made).length / ts.length, lv = drlv()[b.id] || 0, dd = DRILL.byId(b.id), top = dd.rounds ? dd.rounds.length - 1 : Math.max(0, dd.levels.length - 3); // (a block of 9 needs 3 steps left)
+      if (!b.warm && !b.easy) drlvSet(b.id, mk >= 0.67 ? Math.min(top, lv + 1) : mk <= 0.34 ? Math.max(0, lv - 1) : lv);
+      dbg('plan_drill_done', { id: b.id, made: ts.filter(t => t.made).length, of: ts.length }); return planNext(); } }
+  else if (b.kind === 'racks') { const m = (Date.now() - b.t0) / 60000; if (m >= b.min && (A.rackOver || m >= b.min + 5)) return planNext(); }
 }
 const FG_KEY = KEY + '.fargo';
 function fargo() { try { const v = +localStorage.getItem(FG_KEY); return v >= 200 && v <= 800 ? v : 500; } catch (e) { return 500; } }
@@ -7418,6 +7592,7 @@ function renderReview(sess, live) {
   // (in practice a run means little: the tries of a shot set up again instead)
   $('#sumStats').innerHTML = [[st.shots, 'shots'], [st.ballsIn, 'balls in'], [REVIEW.pct(st.potRate), 'shots that made a ball'], prac ? [RV.reps.reduce((a, g) => a + g.length, 0), 'tries of a shot set up again'] : [st.bestRun, 'best run'], [st.misses, 'misses'], [st.scratches, 'scratches']]
     .map(([n, l]) => '<div><b>' + n + '</b><span>' + l + '</span></div>').join('');
+  try { $('#sumHero').innerHTML = heroHtml(sess, st); if (live) countUp($('#sumStats')); } catch (e) { $('#sumHero').innerHTML = ''; }
   $('#sumRacks').innerHTML = rk.map(r => '<div class="rrow"><b>Rack ' + r.rack + '</b><span>' + r.shots + ' shot' + (r.shots !== 1 ? 's' : '') + ' · ' + r.ballsIn + ' in · ' + r.misses + ' missed' + (r.scratches ? ' · ' + r.scratches + ' scratch' + (r.scratches > 1 ? 'es' : '') : '') + (r.bestRun > 1 ? ' · run of ' + r.bestRun : '') + '</span></div>').join('');
   $('#sumRackCard').hidden = prac || rk.length < 2;
   const sa = REVIEW.strokeAvg(sh), f1 = v => v == null ? '–' : (Math.round(v * 10) / 10).toString();
@@ -7555,6 +7730,16 @@ function coachReview(s) {
   const words = (c.fbShot && c.fbShot !== 'ok') || (c.fbPos && c.fbPos !== 'ok') ? (c.fbText ? '' : '<div class="row" style="margin-top:6px"><input id="cfText" maxlength="200" style="flex:1;min-width:0;font:inherit;padding:8px;border-radius:8px;border:1px solid #555;background:#111;color:#eee" placeholder="In your own words (optional)"><button class="btn" data-q="text">Save</button></div>') : '';
   el.innerHTML = '<h3>The coach</h3>' + (mkLine ? '<div class="lbl" style="color:' + (mk.k === 'look' ? '#ffb84d' : '#9fe0a8') + '"><b>' + esc(mkLine) + '</b></div>' : '') + '<div class="lbl" style="color:#ffd27a">' + esc(plan) + '</div>' + (rating ? '<div class="lbl">' + esc(rating) + '</div>' : '') + (rv.why ? '<div class="lbl">Why: ' + esc(rv.why) + '</div>' : '') +
     '<div class="lbl" style="margin-top:6px"><b>' + esc(again + (did ? did + '. ' : '') + you) + '.</b> ' + esc(how) + (cmp ? ' ' + esc(cmp) : '') + '</div>' +
+    // V4.7 (owner, Dec 28 00:30: "the coach sees what I did and then can interpret what I was trying to do, even if it didn't
+    // work ... this is the right thinking, or it's the wrong thinking because"): the idea and the hit judged apart, and his
+    // record on that kind of shot
+    (() => { const ok = c.tried === 'plan' || (alt && top && alt.value >= 0.9 * top.value), mid = !ok && alt && top && alt.value >= 0.7 * top.value;
+      const idea = c.tried === 'plan' ? 'the coach\'s own' : c.tried === 'other' ? (alt ? (ok ? 'about as good as the coach\'s' : mid ? 'a little below the coach\'s' : 'clearly below the coach\'s') : 'one the coach had not weighed') : null;
+      const cut = c.fit && c.fit.cut, shape = c.landed === 'green' || c.landed === 'yellow';
+      const hit = !c.madeA ? (cut === 'overcut' ? 'missed on the thin side' : cut === 'undercut' ? 'missed on the thick side' : 'missed') : c.tried === 'plan' ? (shape ? 'made, with the position as planned' : tw && tw !== 'Good speed' ? 'made, ' + tw.toLowerCase() : 'made, position lost') : 'made';
+      const good = c.madeA && (c.tried !== 'plan' || shape), so = !idea ? '' : ok && !good ? 'Right thinking; the hit let it down.' : ok && good ? 'Right thinking, and it came off.' : good ? 'It worked, but the thinking is worth a look: ' + (mid ? 'the coach\'s way was a little more forgiving.' : 'the coach\'s way was clearly more forgiving.') : 'Both the idea and the hit are worth a look.';
+      let fr = ''; try { const e = c.fam && famGet().f[c.fam]; if (e && (e.r || []).length >= 5) { const q = e.r.slice(-15); fr = 'Your ' + famWord(c.fam) + ': made ' + q.filter(x => x[1]).length + ' of your last ' + q.length + '.' + (e.st === 'build' ? ' The coach is still building these with you, so this was a big ask today.' : e.st === 'push' ? ' These are coming on: this is the shot to own.' : ''); } } catch (e2) { }
+      return idea ? '<div class="lbl" style="margin-top:6px">Your idea: ' + esc(idea) + '. The hit: ' + esc(hit) + '. <b>' + esc(so) + '</b>' + (fr ? '<br>' + esc(fr) : '') + '</div>' : ''; })() +
     '<div class="row" style="margin-top:8px">' + (rv.sim ? '<button class="btn" data-cv="watch">Watch the coach\'s shot</button>' : '') + '<button class="btn" data-cv="setup">Set it up</button>' + (c.flag ? '' : '<button class="btn" data-q="flag">Flag for simulation review</button>') + '</div><div class="lbl" id="cvSetup" hidden></div>' +
     (said ? '<div class="lbl" style="margin-top:6px">' + said + '</div>' : '') + ask + words;
   el.hidden = false;
@@ -7646,9 +7831,14 @@ function profSess(sess) {
   for (const s of sh) { const c = s.coach, cut = c.fit && c.fit.cut;
     if (!c.madeA && c.tried !== 'other') { r.miss++; if (cut === 'overcut') r.over++; if (cut === 'undercut') r.under++; }
     const q = c.compare && c.compare.travel; if (c.madeA && c.tried !== 'other' && q > 0.15 && q < 6) { const v = Math.round(q * 100) / 100, nm = ((c.rv && c.rv.words) || '').split(':')[0].trim().toLowerCase() || 'other'; r.trav.push(v); (r.by[nm] = r.by[nm] || []).push(v); } }
-  const hb = coachHabit(sess.shots || []); r.habit = hb ? { k: hb.k, n: hb.n } : null; return r;
+  const hb = coachHabit(sess.shots || []); r.habit = hb ? { k: hb.k, n: hb.n } : null;
+  // (V4.7: tempo for every session: the time to the next stroke and how hard, practice and drill shots apart from racks)
+  const real = (sess.shots || []).filter(s => !s.notShot && s.tempo != null), prac = s => !!s.drill || sess.mode === 'practice', md = a => a.length ? med(a) : null;
+  r.mode = sess.mode || 'play'; r.tempo = md(real.map(s => s.tempo)); r.pace = md(real.filter(s => s.pace != null).map(s => s.pace));
+  r.tP = md(real.filter(prac).map(s => s.tempo)); r.tR = md(real.filter(s => !prac(s)).map(s => s.tempo));
+  r.rk = real.filter(s => !prac(s)).slice(-60).map(s => [s.tempo, s.made && s.made.length && !s.scratch ? 1 : 0]); return r;
 }
-function profSave(sess) { if (!sess || sess.mode !== 'coach') return; const r = profSess(sess); if (r.n < 3) return; const a = profLoad().filter(x => x.sid !== r.sid); a.push(r); try { localStorage.setItem(PROF_KEY, JSON.stringify(a.slice(-40))); } catch (e) { } }
+function profSave(sess) { if (!sess || !sess.shots || sess.shots.filter(s => !s.notShot).length < 5) return; const r = profSess(sess); const a = profLoad().filter(x => x.sid !== r.sid); a.push(r); try { localStorage.setItem(PROF_KEY, JSON.stringify(a.slice(-40))); } catch (e) { } }
 const med = a => { if (!a.length) return null; const b = a.slice().sort((x, y) => x - y), m = b.length >> 1; return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2; };
 const spread = a => { if (a.length < 4) return null; const l = a.map(Math.log), m = med(l); return med(l.map(x => Math.abs(x - m))); };
 function profWords(sess) {
@@ -7664,7 +7854,45 @@ function profWords(sess) {
   if (ps.length >= 3 && mine != null) { const u = med(ps); if (mine > 1.35 * u) out.push('Tonight was less steady than usual on speed. On nights like this, play for the bigger position zones and the simpler stroke.'); else if (mine < 0.75 * u) out.push('Tonight your speed was steadier than usual.'); }
   if (me.habit) { const rate = x => x.n ? (x.habit && x.habit.k === me.habit.k ? x.habit.n : 0) / x.n : 0, pr = past.slice(-5).filter(x => x.n >= 3);
     if (pr.length >= 2) { const was = pr.reduce((a, x) => a + rate(x), 0) / pr.length, now = rate(me); out.push(now < 0.7 * was ? 'Tonight\'s one thing is fading: it came up less than in your last sessions.' : now > 1.3 * was ? 'Tonight\'s one thing came up more than in your last sessions.' : 'Tonight\'s one thing came up about as often as in your last sessions.'); } }
-  return { lines: out, sessions: all.length };
+  // V4.7 tempo (owner Dec 28 00:53: practice at one pace and racks at another may train the wrong rhythm; his own
+  // numbers say which pace makes more balls)
+  const tp = all.map(x => x.tP).filter(v => v != null), tr = all.map(x => x.tR).filter(v => v != null);
+  const quickPrac = tp.length >= 2 && tr.length >= 2 && med(tp) < 0.75 * med(tr), slowPrac = tp.length >= 2 && tr.length >= 2 && med(tp) > 1.33 * med(tr);
+  const rk = all.flatMap(x => x.rk || []); let pace = null;
+  if (rk.length >= 30) { const m = med(rk.map(z => z[0])), sl = rk.filter(z => z[0] >= m), qu = rk.filter(z => z[0] < m), rt = a => a.reduce((s0, z) => s0 + z[1], 0) / a.length;
+    if (sl.length >= 15 && qu.length >= 15) { const d = rt(sl) - rt(qu); pace = d >= 0.12 ? 'slow' : d <= -0.12 ? 'quick' : null; } }
+  if (pace === 'slow') out.push('Tempo: in racks you make more balls when you take your time.' + (quickPrac ? ' You shoot quicker in practice, so practice is training the rhythm that works less well for you.' : ''));
+  else if (pace === 'quick') out.push('Tempo: in racks your quicker rhythm makes more balls. Don\'t slow yourself down.' + (slowPrac ? ' You take longer in practice: try practising at your rack pace.' : ''));
+  else if (quickPrac) out.push('Tempo: you shoot quicker in practice than in racks.'); else if (slowPrac) out.push('Tempo: you take more time in practice than in racks.');
+  // V4.7 families: what the coach is pushing and building
+  try { const F = famGet(), fl = Object.keys(F.f).filter(k => (F.f[k].r || []).length >= 5).map(k => { const e = F.f[k], q = e.r.slice(-15), mk = q.filter(x => x[1]).length;
+      return (e.st === 'push' ? 'Pushing: ' : e.st === 'build' ? (e.rb ? 'Back to building: ' : 'Building: ') : 'Watching: ') + famWord(k) + ', made ' + mk + ' of your last ' + q.length + '.'; });
+    if (fl.length) out.push(...fl.slice(0, 4)); } catch (e) { }
+  return { lines: out, sessions: all.filter(x => x.n >= 3).length };
+}
+
+// V4.7 (owner, Dec 28 00:57: "the stat screen ... make all of this more fun. Because right now it's kind of just is"): the
+// top of the session screen. Personal bests against every earlier session kept on the phone (best run, balls in, the
+// share of shots that made a ball with 10 shots or more), days in a row at the table, against the last session of the same
+// kind, the really good shots, and a bar for each of the last 10 sessions. The numbers count up.
+function heroHtml(sess, st) {
+  const h = REVIEW.history().filter(x => x.t0 !== sess.t0 && x.t0 < sess.t0), b = [], rate = x => x.shots ? (x.potted != null ? x.potted : x.ballsIn) / x.shots : 0;
+  const mx = f => h.length ? Math.max(...h.map(f)) : null;
+  if (h.length && st.bestRun >= 2 && st.bestRun > mx(x => x.bestRun || 0)) b.push('New best run: ' + st.bestRun + '!');
+  if (h.length && st.ballsIn >= 5 && st.ballsIn > mx(x => x.ballsIn || 0)) b.push('Most balls in a session yet: ' + st.ballsIn);
+  const r = st.shots ? st.potRate : 0; if (h.length >= 2 && st.shots >= 10 && r > mx(x => x.shots >= 10 ? rate(x) : 0)) b.push('Your best potting session yet');
+  const day = t => { const d = new Date(t); return d.getFullYear() * 400 + d.getMonth() * 32 + d.getDate(); }, days = [...new Set(h.map(x => day(x.t0)).concat([day(sess.t0)]))].sort((x, y) => y - x);
+  let streak = 1; { let d = new Date(sess.t0); for (;;) { d = new Date(d.getTime() - 864e5); if (days.includes(day(d.getTime()))) streak++; else break; } } if (streak >= 2) b.push(streak + ' days in a row at the table');
+  const prev = h.filter(x => (x.mode || 'play') === (sess.mode || 'play')).pop(); if (prev && st.ballsIn > prev.ballsIn) b.push('+' + (st.ballsIn - prev.ballsIn) + ' balls on last time');
+  const stars = (sess.shots || []).filter(x => { try { const m = coachMark(x); return m && m.k === 'star'; } catch (e) { return false; } }).length; if (stars) b.push('★ ' + stars + ' really good shot' + (stars > 1 ? 's' : ''));
+  const last = h.slice(-9).map(rate).concat([r]), W = 300, bw = W / 10;
+  const bars = last.length >= 2 ? '<svg viewBox="0 0 ' + W + ' 56" preserveAspectRatio="none">' + last.map((v, i) => { const ht = Math.max(3, Math.round(48 * v)), me = i === last.length - 1; return '<rect x="' + (i * bw + 3) + '" y="' + (52 - ht) + '" width="' + (bw - 6) + '" height="' + ht + '" rx="4" fill="' + (me ? '#ffd27a' : 'rgba(255,255,255,.28)') + '"/>'; }).join('') + '</svg><div class="lbl">Shots that made a ball, your last ' + last.length + ' sessions (this one in gold)</div>' : '';
+  return '<div class="hero"><div class="big">' + st.ballsIn + ' ball' + (st.ballsIn === 1 ? '' : 's') + ' in</div>' + (b.length ? b.map((t, i) => '<span class="badge" style="animation-delay:' + (0.15 * i) + 's">' + t + '</span>').join('') : '<div class="lbl">Every session counts. Here is how this one went.</div>') + bars + '</div>';
+}
+function countUp(el) {
+  const bs = [...el.querySelectorAll('b')].map(e => ({ e, v: e.textContent, n: parseFloat(e.textContent) })).filter(x => isFinite(x.n) && /^\d+(\.\d+)?%?$/.test(x.v)); if (!bs.length) return;
+  const t0 = performance.now(), go = t => { const k = Math.min(1, (t - t0) / 700), f = 1 - Math.pow(1 - k, 3); for (const x of bs) x.e.textContent = k >= 1 ? x.v : Math.round(x.n * f) + (x.v.endsWith('%') ? '%' : ''); if (k < 1) requestAnimationFrame(go); };
+  requestAnimationFrame(go);
 }
 
 </script>

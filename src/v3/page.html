@@ -79,6 +79,12 @@ a.go { color: inherit; text-decoration: none; }
 #card b { font-weight: 600; } #card p { margin: 0; font-size: 14px; color: rgba(234,241,244,.88); }
 #sum { position: fixed; inset: 0; overflow-y: auto; z-index: 5; padding: calc(env(safe-area-inset-top, 0px) + 22px) calc(env(safe-area-inset-right, 0px) + 16px) calc(env(safe-area-inset-bottom, 0px) + 28px) calc(env(safe-area-inset-left, 0px) + 16px); }
 #sum .wrap { max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+#sumHero .hero { padding: 16px; border-radius: 20px; background: linear-gradient(135deg, rgba(255,210,122,.22), rgba(80,200,140,.16)); border: 1px solid var(--glass-line); margin: 10px 0; }
+#sumHero .badge { display: inline-block; margin: 4px 6px 0 0; padding: 6px 12px; border-radius: 999px; background: rgba(255,210,122,.18); color: #ffd27a; font: 600 14px var(--f); animation: pop .5s ease-out both; }
+#sumHero .big { font: 700 34px var(--f); line-height: 1.1; }
+#sumHero svg { width: 100%; height: 56px; margin-top: 10px; }
+@keyframes pop { from { transform: scale(.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.stats div:first-child { background: linear-gradient(135deg, rgba(255,210,122,.25), rgba(255,210,122,.08)); }
 .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .stats div { padding: 10px 8px; text-align: center; border-radius: 14px; border: 1px solid var(--glass-line); background: var(--glass2); }
 .stats.six { grid-template-columns: repeat(3, 1fr); }
@@ -89,6 +95,8 @@ a.go { color: inherit; text-decoration: none; }
 #shotView { position: fixed; inset: 0; overflow-y: auto; z-index: 7; background: var(--bg); padding: calc(env(safe-area-inset-top, 0px) + 16px) calc(env(safe-area-inset-right, 0px) + 16px) calc(env(safe-area-inset-bottom, 0px) + 24px) calc(env(safe-area-inset-left, 0px) + 16px); }
 #shotView .wrap { gap: 12px; } .svhead { justify-content: space-between; } .svhead h2 { margin: 0; font-size: 18px; }
 #svSeg:empty { display: none; }
+#tipLine { position: fixed; left: 50%; top: 42%; transform: translate(-50%, -50%); width: min(86vw, 520px); padding: 16px 18px; border-radius: 18px; font: 500 16px/1.45 var(--f); text-align: center; z-index: 28; pointer-events: none; }
+#tipLine b { color: var(--accent); font-size: 13px; letter-spacing: .06em; text-transform: uppercase; }
 #drillTag { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 18px); transform: translateX(-50%); padding: 6px 14px; font: 600 14px var(--f); z-index: 29; pointer-events: none; max-width: 92vw; text-align: center; line-height: 1.35; }
 .dlist { display: flex; flex-direction: column; gap: 6px; margin: 6px 0; } .dlist .btn { flex-direction: column; align-items: flex-start; text-align: left; padding: 8px 12px; } .dlist small { color: var(--muted); font-weight: 400; font-size: 12px; }
 #histCuts h3, #sumShots h3, #sumDrills h3 { font: 600 13px var(--f); color: var(--muted); margin: 10px 0 4px; } #histCuts h3:first-child, #sumShots h3:first-child, #sumDrills h3:first-child { margin-top: 0; }
@@ -164,7 +172,7 @@ details.card > .card { margin-top: 10px; padding: 10px 0 0; background: none; bo
     <button class="btn primary" id="updBtn" hidden></button>
     <div class="sect">At the table</div>
     <div class="go glass gox"><button class="gobtn" id="goBtn"><b>Play a rack</b><small>Made balls, scratches, the first ball hit and runs, called by themselves; a new rack is found by itself.</small><i>›</i></button><div class="seg" id="segGame"></div></div>
-    <div class="go glass gox"><button class="gobtn" id="coachBtn"><b>Coach me</b><small>Set out a few balls, the 9 always on, and run them in order. Before each shot: the pocket, the stroke in your own tips and speed, why, and where the cue ball should go. After it: a few words on the pot, the speed and the shape. The coach learns your touch as you play.</small><i>›</i></button><div class="lbl">Your level (Fargo, about); the coaching plays one level up</div><div class="seg" id="segFargo"></div><div class="lbl" style="margin-top:10px">Coaching</div><div class="seg" id="segCoachStyle"></div><div class="lbl" id="coachStyleHint" style="margin-top:6px">Make me better: play with only the top view, no coaching during play; afterwards the review coaches the shots that need it, and keeps your profile.</div><div id="segViewWrap"><div class="lbl" style="margin-top:10px">Show</div><div class="seg" id="segView"></div></div></div>
+    <div class="go glass gox"><button class="gobtn" id="coachBtn"><b>Coach me</b><small>Set out a few balls, the 9 always on, and run them in order. Before each shot: the pocket, the stroke in your own tips and speed, why, and where the cue ball should go. After it: a few words on the pot, the speed and the shape. The coach learns your touch as you play.</small><i>›</i></button><div class="lbl">Your level (Fargo, about); the coaching plays one level up</div><div class="seg" id="segFargo"></div><div class="lbl" style="margin-top:10px">Coaching</div><div class="lbl" style="margin-top:8px">How much time have you got?</div><div class="seg" id="segCoachTime"></div><div class="lbl" id="coachTimeHint" style="margin-top:6px"></div><div id="segViewWrap"><div class="lbl" style="margin-top:10px">Show</div><div class="seg" id="segView"></div></div></div>
     <button class="go glass" id="pracBtn"><b>Practice</b><small>Set balls where you like and shoot. Moving or picking up balls is fine; tries of the same shot are put together.</small><i>›</i></button>
     <button class="go glass" id="drillsBtn"><b>Drills</b><small>Pick a drill or the BU Exam here; the balls go on X marks on the cloth and every shot is scored by itself.</small><i>›</i></button>
     <div class="sect">Set up</div>
@@ -179,13 +187,23 @@ details.card > .card { margin-top: 10px; padding: 10px 0 0; background: none; bo
       <div class="lbl" style="margin:10px 0 8px">Table size</div><div class="seg" id="segFt"></div>
       <div class="lbl" style="margin:12px 0 8px">Ball finder runs on</div><div class="seg" id="segEng"></div><div class="lbl" id="engHint" style="margin-top:8px"></div>
     </details>
+    <div class="card glass"><h2>New in V4.7: one coach that learns your shots</h2><ul>
+      <li>One Coach me. Its plan before each shot is the shot a strong player would play, and the review after the session coaches the shots that need it. The two styles are gone.</li>
+      <li>How much time have you got? Pick 30 minutes, an hour or two hours under Coach me, and the coach builds the session: drills for what you are working on, then racks to test it in play, in the order it thinks best today. A warm-up first if you haven't played for a while. No block is longer than about 15 minutes, the next one starts by itself, and it keeps going past your time if you do. "Just play" is racks with the coach.</li>
+      <li>Shot families. The coach sorts your shots into families (stun, draw, follow, banks and kicks, safeties) wherever they come up on the table. Where you are still building a family it picks the forgiving plan; once you make most of them it pushes you to the pro shot. If a push doesn't work it backs off and points you to a drill; doing better in that drill, or in your racks, brings the push back. Once you are steady in a family it splits it by the cut, so smaller weaknesses show.</li>
+      <li>Drills are set a little too hard for you: one step up after two in three made, one down after one in three. If you keep missing and it isn't getting better, the coach gives you an easier version for a few shots, then racks, and brings the drill back later. Misses that are getting closer keep you on it.</li>
+      <li>The review now says what you were going for and how you hit it, separately: "Right thinking; the hit let it down", or "It worked, but the thinking is worth a look". And your record on that kind of shot.</li>
+      <li>Tempo. The app reads the time you take between shots and how hard you hit. When you speed up, hit harder and miss, it plays the next few shots safer, without asking you anything. Over time Your game tells you whether you make more at your slower or quicker pace, and if your practice pace is different.</li>
+      <li>While the camera starts and the table is found: a tip from your own game.</li>
+      <li>A cleaner play screen everywhere (no tracking numbers). The session screen leads with your balls in, your personal bests, days in a row, how you did against last time, and a bar for each of your last sessions.</li>
+    </ul></div>
+    <details class="card glass"><summary><h2 style="display:inline">Earlier versions</h2></summary>
     <div class="card glass"><h2>New in V4.6: your game, and three ways in</h2><ul>
       <li>Three ways to use Chalkline. Just track my game: Play a rack. In Coach me: Show me how a pro plays it (the coach's plan before every shot, as before), or Make me better (you just play; afterwards the review coaches the shots that need it).</li>
       <li>Your game: after each coached session the review keeps a profile across your sessions. Whether the cue ball tends to go further or shorter than you mean, which stroke lands least where you mean it (draw, follow, stun...), and which side you miss on. It needs a few sessions before it says anything.</li>
       <li>A night that is less steady than usual on speed is noticed, with the advice to play for bigger position zones.</li>
       <li>Tonight's one thing is compared with your last sessions: fading, the same, or more.</li>
     </ul></div>
-    <details class="card glass"><summary><h2 style="display:inline">Earlier versions</h2></summary>
     <div class="card glass"><h2>New in V4.5: the review coaches only what needs it</h2><ul>
       <li>In the review every shot gets a mark: ★ a really good shot, ✓ fine (the coach's shot or one about as good, or the right idea that didn't come off), ! worth a look. The top says how many are worth a look, so you can go straight to those. All shots are still there to tap.</li>
       <li>Tonight's one thing: the review picks the one habit that cost you most this session (missing on the thin side, missing on the thick side, speed running past the plan, coming up short, losing shape after the pot, or shot choice) and gives its worst shots to tap. Only when it happened at least twice.</li>
@@ -381,6 +399,7 @@ details.card > .card { margin-top: 10px; padding: 10px 0 0; background: none; bo
 <div id="sum" hidden>
   <div class="wrap">
     <div><h1 class="brand" style="font-size:22px" id="sumTitle">Session over</h1><div class="lbl" id="sumSub"></div></div>
+    <div id="sumHero"></div>
     <div class="stats six" id="sumStats"></div>
     <div class="card glass" id="sumStrokeCard" hidden><h2>Your stroke</h2><div id="sumStroke"></div></div>
     <div class="card glass" id="sumDrillCard" hidden><h2>Drills</h2><div id="sumDrills"></div></div>
@@ -411,6 +430,7 @@ details.card > .card { margin-top: 10px; padding: 10px 0 0; background: none; bo
 <div id="toast" class="glass" hidden></div>
 <div id="fx" hidden></div>
 <div id="coachSay" hidden></div>
+<div id="tipLine" class="glass" hidden></div>
 <div id="drillTag" class="glass" hidden></div>
 
 <script src="vendor/ort/ort.webgpu.min.js?v=1.29.0"></script>

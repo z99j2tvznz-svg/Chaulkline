@@ -90,6 +90,8 @@ test('the review screens in the page: the last session from home, a shot from ab
     assert.match(pw, /further than you mean/); assert.match(pw, /Least predictable stroke: draw/); assert.match(pw, /mostly on the thin side/); assert.match(pw, /less steady than usual/);
     await page.click('#sumList .sbtn[data-i="1"]'); await page.waitForSelector('#svCoach:not([hidden])');
     assert.match(await page.textContent('#svCoach'), /! Worth a look: the position needed a near-perfect hit/);
+    // V4.7: the idea and the hit apart
+    assert.match(await page.textContent('#svCoach'), /Your idea: the coach's own\. The hit: made, .*Right thinking; the hit let it down\./);
     assert.ok(await page.locator('#svTable svg polyline[stroke="#ffd27a"]').count() === 1, 'the planned way in gold');
     assert.match(await page.textContent('#svCoach'), /Pot the 1.*Easy pot, hard position.*Why: Stun.*You played the coach's shot\. Made the 1.*No shape: a little too hard/s);
     // V4.5: the shot and the position asked apart; "the way I played it" asks why; his own words

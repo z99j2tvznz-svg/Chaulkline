@@ -2563,3 +2563,32 @@ not the leave; the review should show only shots that need coaching; tracking de
   fading (tonight's rate against the last 5 sessions: < 0.7x fading, > 1.3x more).
 - Play a rack reads "Just track my game"; the Coach me styles read "Show me how a pro plays it" (live) and "Make me
   better" (review). Same engine.
+
+## V4.7.0 (Dec 28): one coach that learns shot families
+
+- One Coach me: the review-only style is gone (coachQuiet false); Coach me offers how much time instead (A.coachTime,
+  0/30/60/120 min). With a time, A.pending 'plan' starts planBegin once the table is found.
+- Families (coach.js famOf): broad by the spin at contact (stun incl. stun-draw/stun-follow; draw; follow incl. rolling
+  ball), bank (banks and kicks), safety; a split broad family adds -full (< 20 deg), -medium, -thin (> 45). Each plan and
+  alternative carries fam. app.js KEY.fam keeps per family game rows [t, made, shape, seq] (80) and drill rows (60).
+  States: build (last 15 under 50%, from 10 shots) weighs its candidates 0.92 in the planner value (o0.fam.w); push at
+  65%; a push rolls back when the 12 since it are under 45%; drill rows since the rollback at 2/3 of the last 9 (6+)
+  push again (stop shot -> stun, bank -> bank, cut drills -> every family being built). Split at 25 shots and 70% of the
+  last 20; unsplit when the split rows' last 20 are under 50%. His own way is filed under the coach's best plan for the
+  pocket he played (alts fam). Sequence numbers, not times, mark push and rollback (same-millisecond rows in tests).
+- Tempo (shotTempo): time from the previous shot's end to this shot's start (0.8-120 s) and the cue ball's speed over
+  its first 0.3 s, on every shot. tempoCheck in Coach me: last 4 quicker than 0.7x his usual, harder than 1.2x, 3 missed
+  -> A.cool: 4 shots planned with speedSd x 1.4. The profile (all modes now, 5+ shots) keeps median tempo for drill or
+  practice shots and rack shots, and up to 60 rack [tempo, made] pairs; Your game compares slow and quick halves (15+
+  each, 12 points apart) and practice against rack tempo (25%).
+- Session plan (planBegin/planNext/planTick): cold (12 h since the last session) -> warm-up cut ladder round 0, 6
+  shots (3 more if 1 or fewer of the first 4 made). Then alternating drill blocks (9 shots) and rack blocks (12 min,
+  ending at a re-rack or 5 min over). Drill order: families being built, furthest behind first, mapped to drills; then
+  cut, stop, thin, bank. Drill level per drill (KEY.drlv) up after 2/3, down after 1/3; non-ladder drills start no
+  higher than 3 steps from the end so a block of 9 fits. Pointless struggle: 6+ tries, last 4 missed, second half no
+  better -> 4 easier shots, 10 min racks, the drill requeued. The time up is said once; the queue keeps going.
+- Review: "Your idea / The hit" with a verdict, and his record in the shot's family. Hero on the session screen:
+  personal bests from REVIEW.history, days in a row, against the last session of the same kind, stars, bars of the last
+  10 sessions; numbers count up on the live screen only.
+- Tips while starting: from families and the profile; general tips only with no data. Status line: head only in every
+  mode, plus the plan's current block.

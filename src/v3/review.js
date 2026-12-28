@@ -162,6 +162,7 @@ function renderReview(sess, live) {
   // (in practice a run means little: the tries of a shot set up again instead)
   $('#sumStats').innerHTML = [[st.shots, 'shots'], [st.ballsIn, 'balls in'], [REVIEW.pct(st.potRate), 'shots that made a ball'], prac ? [RV.reps.reduce((a, g) => a + g.length, 0), 'tries of a shot set up again'] : [st.bestRun, 'best run'], [st.misses, 'misses'], [st.scratches, 'scratches']]
     .map(([n, l]) => '<div><b>' + n + '</b><span>' + l + '</span></div>').join('');
+  try { $('#sumHero').innerHTML = heroHtml(sess, st); if (live) countUp($('#sumStats')); } catch (e) { $('#sumHero').innerHTML = ''; }
   $('#sumRacks').innerHTML = rk.map(r => '<div class="rrow"><b>Rack ' + r.rack + '</b><span>' + r.shots + ' shot' + (r.shots !== 1 ? 's' : '') + ' · ' + r.ballsIn + ' in · ' + r.misses + ' missed' + (r.scratches ? ' · ' + r.scratches + ' scratch' + (r.scratches > 1 ? 'es' : '') : '') + (r.bestRun > 1 ? ' · run of ' + r.bestRun : '') + '</span></div>').join('');
   $('#sumRackCard').hidden = prac || rk.length < 2;
   const sa = REVIEW.strokeAvg(sh), f1 = v => v == null ? '–' : (Math.round(v * 10) / 10).toString();
@@ -299,6 +300,16 @@ function coachReview(s) {
   const words = (c.fbShot && c.fbShot !== 'ok') || (c.fbPos && c.fbPos !== 'ok') ? (c.fbText ? '' : '<div class="row" style="margin-top:6px"><input id="cfText" maxlength="200" style="flex:1;min-width:0;font:inherit;padding:8px;border-radius:8px;border:1px solid #555;background:#111;color:#eee" placeholder="In your own words (optional)"><button class="btn" data-q="text">Save</button></div>') : '';
   el.innerHTML = '<h3>The coach</h3>' + (mkLine ? '<div class="lbl" style="color:' + (mk.k === 'look' ? '#ffb84d' : '#9fe0a8') + '"><b>' + esc(mkLine) + '</b></div>' : '') + '<div class="lbl" style="color:#ffd27a">' + esc(plan) + '</div>' + (rating ? '<div class="lbl">' + esc(rating) + '</div>' : '') + (rv.why ? '<div class="lbl">Why: ' + esc(rv.why) + '</div>' : '') +
     '<div class="lbl" style="margin-top:6px"><b>' + esc(again + (did ? did + '. ' : '') + you) + '.</b> ' + esc(how) + (cmp ? ' ' + esc(cmp) : '') + '</div>' +
+    // V4.7 (owner, Dec 28 00:30: "the coach sees what I did and then can interpret what I was trying to do, even if it didn't
+    // work ... this is the right thinking, or it's the wrong thinking because"): the idea and the hit judged apart, and his
+    // record on that kind of shot
+    (() => { const ok = c.tried === 'plan' || (alt && top && alt.value >= 0.9 * top.value), mid = !ok && alt && top && alt.value >= 0.7 * top.value;
+      const idea = c.tried === 'plan' ? 'the coach\'s own' : c.tried === 'other' ? (alt ? (ok ? 'about as good as the coach\'s' : mid ? 'a little below the coach\'s' : 'clearly below the coach\'s') : 'one the coach had not weighed') : null;
+      const cut = c.fit && c.fit.cut, shape = c.landed === 'green' || c.landed === 'yellow';
+      const hit = !c.madeA ? (cut === 'overcut' ? 'missed on the thin side' : cut === 'undercut' ? 'missed on the thick side' : 'missed') : c.tried === 'plan' ? (shape ? 'made, with the position as planned' : tw && tw !== 'Good speed' ? 'made, ' + tw.toLowerCase() : 'made, position lost') : 'made';
+      const good = c.madeA && (c.tried !== 'plan' || shape), so = !idea ? '' : ok && !good ? 'Right thinking; the hit let it down.' : ok && good ? 'Right thinking, and it came off.' : good ? 'It worked, but the thinking is worth a look: ' + (mid ? 'the coach\'s way was a little more forgiving.' : 'the coach\'s way was clearly more forgiving.') : 'Both the idea and the hit are worth a look.';
+      let fr = ''; try { const e = c.fam && famGet().f[c.fam]; if (e && (e.r || []).length >= 5) { const q = e.r.slice(-15); fr = 'Your ' + famWord(c.fam) + ': made ' + q.filter(x => x[1]).length + ' of your last ' + q.length + '.' + (e.st === 'build' ? ' The coach is still building these with you, so this was a big ask today.' : e.st === 'push' ? ' These are coming on: this is the shot to own.' : ''); } } catch (e2) { }
+      return idea ? '<div class="lbl" style="margin-top:6px">Your idea: ' + esc(idea) + '. The hit: ' + esc(hit) + '. <b>' + esc(so) + '</b>' + (fr ? '<br>' + esc(fr) : '') + '</div>' : ''; })() +
     '<div class="row" style="margin-top:8px">' + (rv.sim ? '<button class="btn" data-cv="watch">Watch the coach\'s shot</button>' : '') + '<button class="btn" data-cv="setup">Set it up</button>' + (c.flag ? '' : '<button class="btn" data-q="flag">Flag for simulation review</button>') + '</div><div class="lbl" id="cvSetup" hidden></div>' +
     (said ? '<div class="lbl" style="margin-top:6px">' + said + '</div>' : '') + ask + words;
   el.hidden = false;
@@ -390,9 +401,14 @@ function profSess(sess) {
   for (const s of sh) { const c = s.coach, cut = c.fit && c.fit.cut;
     if (!c.madeA && c.tried !== 'other') { r.miss++; if (cut === 'overcut') r.over++; if (cut === 'undercut') r.under++; }
     const q = c.compare && c.compare.travel; if (c.madeA && c.tried !== 'other' && q > 0.15 && q < 6) { const v = Math.round(q * 100) / 100, nm = ((c.rv && c.rv.words) || '').split(':')[0].trim().toLowerCase() || 'other'; r.trav.push(v); (r.by[nm] = r.by[nm] || []).push(v); } }
-  const hb = coachHabit(sess.shots || []); r.habit = hb ? { k: hb.k, n: hb.n } : null; return r;
+  const hb = coachHabit(sess.shots || []); r.habit = hb ? { k: hb.k, n: hb.n } : null;
+  // (V4.7: tempo for every session: the time to the next stroke and how hard, practice and drill shots apart from racks)
+  const real = (sess.shots || []).filter(s => !s.notShot && s.tempo != null), prac = s => !!s.drill || sess.mode === 'practice', md = a => a.length ? med(a) : null;
+  r.mode = sess.mode || 'play'; r.tempo = md(real.map(s => s.tempo)); r.pace = md(real.filter(s => s.pace != null).map(s => s.pace));
+  r.tP = md(real.filter(prac).map(s => s.tempo)); r.tR = md(real.filter(s => !prac(s)).map(s => s.tempo));
+  r.rk = real.filter(s => !prac(s)).slice(-60).map(s => [s.tempo, s.made && s.made.length && !s.scratch ? 1 : 0]); return r;
 }
-function profSave(sess) { if (!sess || sess.mode !== 'coach') return; const r = profSess(sess); if (r.n < 3) return; const a = profLoad().filter(x => x.sid !== r.sid); a.push(r); try { localStorage.setItem(PROF_KEY, JSON.stringify(a.slice(-40))); } catch (e) { } }
+function profSave(sess) { if (!sess || !sess.shots || sess.shots.filter(s => !s.notShot).length < 5) return; const r = profSess(sess); const a = profLoad().filter(x => x.sid !== r.sid); a.push(r); try { localStorage.setItem(PROF_KEY, JSON.stringify(a.slice(-40))); } catch (e) { } }
 const med = a => { if (!a.length) return null; const b = a.slice().sort((x, y) => x - y), m = b.length >> 1; return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2; };
 const spread = a => { if (a.length < 4) return null; const l = a.map(Math.log), m = med(l); return med(l.map(x => Math.abs(x - m))); };
 function profWords(sess) {
@@ -408,5 +424,43 @@ function profWords(sess) {
   if (ps.length >= 3 && mine != null) { const u = med(ps); if (mine > 1.35 * u) out.push('Tonight was less steady than usual on speed. On nights like this, play for the bigger position zones and the simpler stroke.'); else if (mine < 0.75 * u) out.push('Tonight your speed was steadier than usual.'); }
   if (me.habit) { const rate = x => x.n ? (x.habit && x.habit.k === me.habit.k ? x.habit.n : 0) / x.n : 0, pr = past.slice(-5).filter(x => x.n >= 3);
     if (pr.length >= 2) { const was = pr.reduce((a, x) => a + rate(x), 0) / pr.length, now = rate(me); out.push(now < 0.7 * was ? 'Tonight\'s one thing is fading: it came up less than in your last sessions.' : now > 1.3 * was ? 'Tonight\'s one thing came up more than in your last sessions.' : 'Tonight\'s one thing came up about as often as in your last sessions.'); } }
-  return { lines: out, sessions: all.length };
+  // V4.7 tempo (owner Dec 28 00:53: practice at one pace and racks at another may train the wrong rhythm; his own
+  // numbers say which pace makes more balls)
+  const tp = all.map(x => x.tP).filter(v => v != null), tr = all.map(x => x.tR).filter(v => v != null);
+  const quickPrac = tp.length >= 2 && tr.length >= 2 && med(tp) < 0.75 * med(tr), slowPrac = tp.length >= 2 && tr.length >= 2 && med(tp) > 1.33 * med(tr);
+  const rk = all.flatMap(x => x.rk || []); let pace = null;
+  if (rk.length >= 30) { const m = med(rk.map(z => z[0])), sl = rk.filter(z => z[0] >= m), qu = rk.filter(z => z[0] < m), rt = a => a.reduce((s0, z) => s0 + z[1], 0) / a.length;
+    if (sl.length >= 15 && qu.length >= 15) { const d = rt(sl) - rt(qu); pace = d >= 0.12 ? 'slow' : d <= -0.12 ? 'quick' : null; } }
+  if (pace === 'slow') out.push('Tempo: in racks you make more balls when you take your time.' + (quickPrac ? ' You shoot quicker in practice, so practice is training the rhythm that works less well for you.' : ''));
+  else if (pace === 'quick') out.push('Tempo: in racks your quicker rhythm makes more balls. Don\'t slow yourself down.' + (slowPrac ? ' You take longer in practice: try practising at your rack pace.' : ''));
+  else if (quickPrac) out.push('Tempo: you shoot quicker in practice than in racks.'); else if (slowPrac) out.push('Tempo: you take more time in practice than in racks.');
+  // V4.7 families: what the coach is pushing and building
+  try { const F = famGet(), fl = Object.keys(F.f).filter(k => (F.f[k].r || []).length >= 5).map(k => { const e = F.f[k], q = e.r.slice(-15), mk = q.filter(x => x[1]).length;
+      return (e.st === 'push' ? 'Pushing: ' : e.st === 'build' ? (e.rb ? 'Back to building: ' : 'Building: ') : 'Watching: ') + famWord(k) + ', made ' + mk + ' of your last ' + q.length + '.'; });
+    if (fl.length) out.push(...fl.slice(0, 4)); } catch (e) { }
+  return { lines: out, sessions: all.filter(x => x.n >= 3).length };
+}
+
+// V4.7 (owner, Dec 28 00:57: "the stat screen ... make all of this more fun. Because right now it's kind of just is"): the
+// top of the session screen. Personal bests against every earlier session kept on the phone (best run, balls in, the
+// share of shots that made a ball with 10 shots or more), days in a row at the table, against the last session of the same
+// kind, the really good shots, and a bar for each of the last 10 sessions. The numbers count up.
+function heroHtml(sess, st) {
+  const h = REVIEW.history().filter(x => x.t0 !== sess.t0 && x.t0 < sess.t0), b = [], rate = x => x.shots ? (x.potted != null ? x.potted : x.ballsIn) / x.shots : 0;
+  const mx = f => h.length ? Math.max(...h.map(f)) : null;
+  if (h.length && st.bestRun >= 2 && st.bestRun > mx(x => x.bestRun || 0)) b.push('New best run: ' + st.bestRun + '!');
+  if (h.length && st.ballsIn >= 5 && st.ballsIn > mx(x => x.ballsIn || 0)) b.push('Most balls in a session yet: ' + st.ballsIn);
+  const r = st.shots ? st.potRate : 0; if (h.length >= 2 && st.shots >= 10 && r > mx(x => x.shots >= 10 ? rate(x) : 0)) b.push('Your best potting session yet');
+  const day = t => { const d = new Date(t); return d.getFullYear() * 400 + d.getMonth() * 32 + d.getDate(); }, days = [...new Set(h.map(x => day(x.t0)).concat([day(sess.t0)]))].sort((x, y) => y - x);
+  let streak = 1; { let d = new Date(sess.t0); for (;;) { d = new Date(d.getTime() - 864e5); if (days.includes(day(d.getTime()))) streak++; else break; } } if (streak >= 2) b.push(streak + ' days in a row at the table');
+  const prev = h.filter(x => (x.mode || 'play') === (sess.mode || 'play')).pop(); if (prev && st.ballsIn > prev.ballsIn) b.push('+' + (st.ballsIn - prev.ballsIn) + ' balls on last time');
+  const stars = (sess.shots || []).filter(x => { try { const m = coachMark(x); return m && m.k === 'star'; } catch (e) { return false; } }).length; if (stars) b.push('★ ' + stars + ' really good shot' + (stars > 1 ? 's' : ''));
+  const last = h.slice(-9).map(rate).concat([r]), W = 300, bw = W / 10;
+  const bars = last.length >= 2 ? '<svg viewBox="0 0 ' + W + ' 56" preserveAspectRatio="none">' + last.map((v, i) => { const ht = Math.max(3, Math.round(48 * v)), me = i === last.length - 1; return '<rect x="' + (i * bw + 3) + '" y="' + (52 - ht) + '" width="' + (bw - 6) + '" height="' + ht + '" rx="4" fill="' + (me ? '#ffd27a' : 'rgba(255,255,255,.28)') + '"/>'; }).join('') + '</svg><div class="lbl">Shots that made a ball, your last ' + last.length + ' sessions (this one in gold)</div>' : '';
+  return '<div class="hero"><div class="big">' + st.ballsIn + ' ball' + (st.ballsIn === 1 ? '' : 's') + ' in</div>' + (b.length ? b.map((t, i) => '<span class="badge" style="animation-delay:' + (0.15 * i) + 's">' + t + '</span>').join('') : '<div class="lbl">Every session counts. Here is how this one went.</div>') + bars + '</div>';
+}
+function countUp(el) {
+  const bs = [...el.querySelectorAll('b')].map(e => ({ e, v: e.textContent, n: parseFloat(e.textContent) })).filter(x => isFinite(x.n) && /^\d+(\.\d+)?%?$/.test(x.v)); if (!bs.length) return;
+  const t0 = performance.now(), go = t => { const k = Math.min(1, (t - t0) / 700), f = 1 - Math.pow(1 - k, 3); for (const x of bs) x.e.textContent = k >= 1 ? x.v : Math.round(x.n * f) + (x.v.endsWith('%') ? '%' : ''); if (k < 1) requestAnimationFrame(go); };
+  requestAnimationFrame(go);
 }

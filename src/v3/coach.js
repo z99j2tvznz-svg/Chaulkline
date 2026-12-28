@@ -258,6 +258,7 @@ function coachFactory(sim) {
       // and minimize the cue ball's travel (Dr. Dave, BD June 2020: the further it goes, the harder it is to be accurate with
       // direction and distance): 3% less for every 4 ft it travels after the hit
       const travel = r => { const q = after(r); let d = 0; for (let i = 1; i < q.length; i++) d += Math.hypot(q[i][0] - q[i - 1][0], q[i][1] - q[i - 1][1]); return d; };
+      const candFam = c => { const dl = c.s && c.s.dl ? c.s.dl : c.s && c.s.G ? len(sub(c.s.G, pt(cue))) : 20; return famOf(shotName(contactW(MPH[c.p] * 17.6, c.b, dl)), c.kind, c.s ? c.s.cut : null, o0.fam && o0.fam.split); };
       const simple = c => (c.b < -0.1 ? 0.97 : 1) * Math.pow(0.97, Math.abs(Math.round(c.a / TIP))) * (c.r ? Math.pow(0.97, travel(c.r) / 48) : 1);
       // a harder stroke is harder to make (V3.16, owner Nov 10: three tips of side with full draw on a thin cut is a hard make
       // even for a pro): the aim error grows with side spin (squirt and swerve the player has to allow for), with the tip far
@@ -318,7 +319,11 @@ function coachFactory(sim) {
         // (V4.4, owner Dec 27 23:10: "if the shot is really easy, but the position is super hard ... that shot should become very
         // low": the leave's floor is 0.1, was 0.3; and a miss is worth what it leaves the other player, at a safety's weight)
         c.pMake = c.nMade / c.nN; c.pNext = c.nMade ? c.nQ / c.nMade : 0; c.missOpp = c.nMiss ? c.nMissOpp / c.nMiss : 1;
-        c.value = c.pMake * (0.1 + 0.9 * c.pNext) * simple(c) * (c.rf || 1) + (1 - c.pMake) * 0.35 * (1 - c.missOpp) * simple(c); return c;
+        c.value = c.pMake * (0.1 + 0.9 * c.pNext) * simple(c) * (c.rf || 1) + (1 - c.pMake) * 0.35 * (1 - c.missOpp) * simple(c);
+        // V4.7: a family the player is still building (his makes in it low): its plans count a little less, so a forgiving
+        // plan nearly as good is chosen instead; a family he is pushing counts in full (the pro shot)
+        if (o0.fam && o0.fam.w) { const k = candFam(c), fw = o0.fam.w[k]; if (fw > 0.5 && fw < 1.2) c.value *= fw; }
+        return c;
       };
       // the aim in the middle of the angles that pot it (V3.16: the first angle found that pots can sit at the edge, where
       // half the player's small errors miss; a player allows for throw by feel and aims at the middle)
@@ -481,7 +486,7 @@ function coachFactory(sim) {
       // whole stroke once more with every ball's path kept
       const full = sim(w.init || init(), { angle: w.ang, speed: MPH[w.p] * 17.6, a: w.a, b: w.b }, P, { record: true, maxT: 9 }), others = [];
       for (const id of Object.keys(full.paths)) { const n = +id; if (n === 0 || n === A.n) continue; const q = full.paths[id]; if (q.length < 2) continue; const a0 = q[0], a1 = q[q.length - 1]; if (Math.hypot(a1[1] - a0[1], a1[2] - a0[2]) < 0.8) continue; others.push({ n, pts: q.map(z => [z[1], z[2]]), in: full.pocketed.some(z => z.id === n) }); }
-      const alts = all.slice(0, 4).map(c => ({ kind: c.kind, pocket: c.o ? c.o.pi : null, tip: +c.b.toFixed(2), side: +c.a.toFixed(2), tips: Math.round(c.a / TIP), power: c.p + 1, speed: SPEED_WORD[c.p], make: +c.pMake.toFixed(2), next: +c.pNext.toFixed(2), value: +c.value.toFixed(3) }));
+      const alts = all.slice(0, 4).map(c => ({ kind: c.kind, pocket: c.o ? c.o.pi : null, tip: +c.b.toFixed(2), side: +c.a.toFixed(2), tips: Math.round(c.a / TIP), power: c.p + 1, speed: SPEED_WORD[c.p], make: +c.pMake.toFixed(2), next: +c.pNext.toFixed(2), value: +c.value.toFixed(3), fam: c.kind === 'safety' ? 'safety' : candFam(c) }));
       // (V3.29) where the cue ball ends with the player's misses (the made runs): an ellipse a standard deviation round the
       // middle, so the screen shows a place, not a line that only an exact stroke follows; and what the stroke is for, for the
       // words: how far the cue ball travels after the hit, how many cushions, and whether it crosses the next shot's line
@@ -490,7 +495,7 @@ function coachFactory(sim) {
         const tr = (sxx + syy) / 2, dt = Math.sqrt(Math.max(0, ((sxx - syy) / 2) ** 2 + sxy * sxy)); land = { c: [+mx.toFixed(1), +my.toFixed(1)], a: +Math.sqrt(tr + dt).toFixed(1), b: +Math.sqrt(Math.max(0, tr - dt)).toFixed(1), ang: +(0.5 * Math.atan2(2 * sxy, sxx - syy)).toFixed(3), n }; }
       const wStop = w.r.final.find(q => q.id === 0), why = w.kind === 'safety' ? null : { travel: Math.round(travel(w.r)), rails: rails(after(w.r)), crosses: !!(zoneAt && wStop && crosses(w.r, [wStop.x, wStop.y])) };
       return { land, why, kind: w.kind, val: w.value, pocket: w.o ? w.o.pi : null, cut: Math.round(w.s.cut || 0), ghost: w.s.G, pts: after(w.r), pre: w.kind === 'kick' || w.kind === 'kick2' ? pathOf(w.r, 0, false) : null, ob: w.kind !== 'safety' ? pathOf(w.r, A.n, true) : null, tight: w.tight && w.tight.length ? w.tight : null,
-        stroke: Object.assign(strokeOf(w.p, w.a, w.b), { hard: w.kind === 'safety' ? false : w.pMake < 0.6 || w.pNext < 0.5, jacked: !!out.jacked }, w.cheat ? { cheat: w.cheat } : {}, (() => { const dl = w.s && w.s.dl ? w.s.dl : w.s && w.s.G ? len(sub(w.s.G, pt(cue))) : 20, wh = contactW(MPH[w.p] * 17.6, w.b, dl); return { name: shotName(wh), wHit: +wh.toFixed(2) }; })()),
+        stroke: Object.assign(strokeOf(w.p, w.a, w.b), { hard: w.kind === 'safety' ? false : w.pMake < 0.6 || w.pNext < 0.5, jacked: !!out.jacked }, w.cheat ? { cheat: w.cheat } : {}, (() => { const dl = w.s && w.s.dl ? w.s.dl : w.s && w.s.G ? len(sub(w.s.G, pt(cue))) : 20, wh = contactW(MPH[w.p] * 17.6, w.b, dl); return { name: shotName(wh), wHit: +wh.toFixed(2), fam: famOf(shotName(wh), w.kind, w.s ? w.s.cut : null, o0.fam && o0.fam.split) }; })()),
         safe: safeAlt(), missOpp: w.missOpp != null ? +w.missOpp.toFixed(2) : null,
         sim: { ang: +w.ang.toFixed(5), v: +(MPH[w.p] * 17.6).toFixed(2), a: w.a, b: w.b, railMu: P.railMu, rollDec: P.rollDec, cushionRoll: P.cushionRoll, pocketSpeed: P.pocketSpeed },
         fan: lo && hi && lo !== hi ? [after(lo), after(hi)] : null, fanThin, others, tier: tierW, p: c0 ? [c0.x, c0.y] : null, make: +w.pMake.toFixed(2), next: +w.pNext.toFixed(2), legal: w.legal != null ? +w.legal.toFixed(2) : null, opp: w.opp != null ? +w.opp.toFixed(2) : null,
@@ -952,7 +957,17 @@ function coachFactory(sim) {
     }
     return out;
   }
-  return { rollFit, plan, gradeAt, fanGrade, fitStroke, strokeWords, speedWordOf, ladder, POWER_MPH, powerOf, speedFor, railBounce, fitSpin, fitSpinAll, fitDraw };
+  // V4.7 (owner, Dec 28 00:34-00:41: "there's only X amount of angles ... all of these things can be broken down" into
+  // families; start broad, close them up as the player gets better, roll back when a push does not work): a shot's family.
+  // Broad: by what the cue ball does at the hit (stun, incl. a little draw or follow; draw; follow, incl. a rolling ball),
+  // banks and kicks, safeties. A broad family the player is steady in is split by the cut (full under 20 degrees, medium,
+  // thin over 45), so smaller weaknesses show.
+  function famOf(name, kind, cut, split) {
+    if (kind === 'safety') return 'safety'; if (kind === 'bank' || kind === 'kick' || kind === 'kick2') return 'bank';
+    const b = /draw/.test(name || '') && name !== 'stun-draw' ? 'draw' : /follow|rolling/.test(name || '') && name !== 'stun-follow' ? 'follow' : 'stun';
+    if (!split || !split.includes(b) || cut == null) return b; return b + (cut < 20 ? '-full' : cut <= 45 ? '-medium' : '-thin');
+  }
+  return { famOf, rollFit, plan, gradeAt, fanGrade, fitStroke, strokeWords, speedWordOf, ladder, POWER_MPH, powerOf, speedFor, railBounce, fitSpin, fitSpinAll, fitDraw };
 }
 const COACH = coachFactory(typeof simulate !== 'undefined' ? simulate : typeof module !== 'undefined' ? require('../core.js').simulate : null);
 if (typeof module !== 'undefined') module.exports = COACH;

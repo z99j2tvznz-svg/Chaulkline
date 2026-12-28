@@ -179,6 +179,20 @@ test('V3 coaching test: the plan for the balls at rest, drawn without errors', {
     });
     console.log('top view:', JSON.stringify(tv));
     assert.deepStrictEqual(tv.errs, []); assert.ok(tv.topv && tv.side && tv.topLeft >= tv.colx - 1 && tv.colx > 956 * 0.7, JSON.stringify(tv));
+    // V4.7: the coach's session plan on the running table: a cold start warms up on the cut ladder, close in; the block ends
+    // after its shots and racks follow; 4 misses in a row with no improvement give an easier version, then racks; the time
+    // up is said once; no errors
+    const pl = await page.evaluate(() => { const out = {}, tries = (id, made) => made.forEach(m => A.sess.drillTries.push({ id, made: !!m, n: 900 + A.sess.drillTries.length }));
+      A.sess.drillTries = A.sess.drillTries || []; planBegin(30); out.first = { kind: A.plan.cur.kind, id: A.plan.cur.id, warm: !!A.plan.cur.warm, drill: A.drill && A.drill.id, round: A.drill && A.drill.round };
+      tries('cut', [1, 1, 0, 1, 1, 1]); planTick(); out.second = { kind: A.plan.cur.kind, mode: A.mode };
+      A.plan.cur.t0 = Date.now() - 13 * 60000; A.rackOver = true; planTick(); A.rackOver = false; out.third = { kind: A.plan.cur.kind, id: A.plan.cur.id, drill: A.drill && A.drill.id };
+      const id = A.plan.cur.id; tries(id, [1, 0, 1, 0, 0, 0, 0]); planTick(); out.struggle = { kind: A.plan.cur.kind, easy: !!A.plan.cur.easy, next: A.plan.queue[0] && A.plan.queue[0].kind, back: A.plan.back };
+      A.plan.t0 = Date.now() - 31 * 60000; planTick(); planTick(); out.said = DBG.ev.filter(e => e.k === 'plan_time').length; out.status = document.querySelector('#status').textContent;
+      out.errs = DBG.ev.filter(e => e.k === 'error').map(e => e.m); A.plan = null; drillStop(); A.mode = 'coach'; return out; });
+    console.log('plan:', JSON.stringify(pl));
+    assert.deepStrictEqual(pl.first, { kind: 'drill', id: 'cut', warm: true, drill: 'cut', round: 0 }); assert.deepStrictEqual(pl.second, { kind: 'racks', mode: 'coach' });
+    assert.strictEqual(pl.third.kind, 'drill'); assert.strictEqual(pl.third.drill, pl.third.id); assert.ok(pl.struggle.easy && pl.struggle.next === 'racks' && pl.struggle.back.length === 1, JSON.stringify(pl.struggle));
+    assert.strictEqual(pl.said, 1); assert.deepStrictEqual(pl.errs, []);
     assert.deepStrictEqual(errors, []);
   } finally { await browser.close(); srv.close(); fs.rmSync(dir, { recursive: true, force: true }); }
 });
