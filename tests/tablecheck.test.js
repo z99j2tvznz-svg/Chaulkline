@@ -18,6 +18,7 @@ test('V3.24 table check: two spots, the ball check, put together', { timeout: 40
     page.on('pageerror', e => errors.push(String(e)));
     await page.goto(srv.url + '/index.html'); await page.waitForFunction(() => window.crossOriginIsolated === true && window.__v3, null, { timeout: 30000 });
     await page.evaluate(() => { for (const k of Object.keys(localStorage)) if (/tchk|\.dia\.|ballz/.test(k)) localStorage.removeItem(k); });
+    await page.evaluate(() => { document.querySelector('details.more').open = true; }); // (V4.8: under More)
     await page.click('#tchkBtn'); await page.waitForFunction(() => window.__v3.A.phase === 'verify', null, { timeout: 60000 });
     assert.match(await page.textContent('#card'), /Spot 1: move the phone/); assert.match(await page.textContent('#card'), /Use this spot/);
     await page.click('[data-act=accept]');
@@ -80,6 +81,7 @@ test('V3.25.1: the table set by hand from the eight cushion points comes out on 
     const page = await (await browser.newContext({ viewport: { width: 956, height: 440 }, permissions: ['camera'] })).newPage(), errors = [];
     page.on('pageerror', e => errors.push(String(e)));
     await page.goto(srv.url + '/index.html'); await page.waitForFunction(() => window.crossOriginIsolated === true && window.__v3, null, { timeout: 30000 });
+    await page.evaluate(() => { document.querySelector('details.more').open = true; }); // (V4.8: under More)
     await page.click('#tchkBtn'); await page.waitForFunction(() => window.__v3.A.phase === 'verify', null, { timeout: 60000 });
     assert.match(await page.textContent('#card'), /Tap the rail points/);
     // the table the automatic outline found stands in for the real one: its cushion points at the noses' height, shuffled

@@ -2610,7 +2610,7 @@ not the leave; the review should show only shots that need coaching; tracking de
   says the coach found no easy position either, instead of naming its plan as the better one.
 - Test: the coaching test waits for the after-shot words (said 2.3 s after the shot; the read-back can be sooner).
 
-## Next build (in progress after V4.7.1): from the sessions of Dec 27 18:20 and 18:27
+## V4.8.0 (Dec 28): home screen, review drawing, one focus across sessions; fixes from Dec 27 18:20, 18:27, 18:55
 - 18:27 shot 43, flagged by the owner for simulation review: the plan banked the 9 off the end rail into the far side
   pocket, arriving about 68 degrees from straight in, nearly along the rail. The simulation drops any moving ball within a
   pocket's radius of its middle, whatever the angle. The planner's potted() now also asks a ball that reaches a side pocket
@@ -2622,3 +2622,24 @@ not the leave; the review should show only shots that need coaching; tracking de
 - 18:27 shot 19, also flagged: the 5 went in on shot 18 but was credited 18 s late, after shot 19 had been played, so the
   plan for shot 19 kicked at a 5 that was gone.
 - Replay of 73 pot layouts (17:21, 18:20, 18:27): unchanged (0.605 vs 0.609, 1 better, 0 worse).
+- Owner Dec 28 19:10 (session 18:55, V4.7.1, 42 shots): later shots in the review showed "a bunch of lines" until Watch;
+  the coach said "the same thing every time"; legacy buttons and options everywhere.
+- Review drawing: REVIEW.diagram(s, ft, tries, view). 'you' (default): every ball where it was, lines only for the cue
+  ball, the first ball hit, the planned ball and the balls made, each through REVIEW.clean (off-cloth points dropped, a
+  point jumping >6 in away and back dropped, Douglas-Peucker 0.7 in); the cue ball's stop as a ring. 'coach': the coach's
+  balls, gold cue path, ghost, object ball to pocket, end ring. 'coachbare' for the Watch animation. #svView switches.
+  The 18:55 drawings: unnamed paths and off-table points were most of the clutter.
+- Focus (review.js, KEY.focus): profSess counts per session [times, chances] for thin and thick misses (fit), position
+  lost when the coach's next >= 0.6, shot choice (look marks on another shot), and speed long/short only when the plan was
+  shown. focusStep (from profSave, sessions with 8+ coached shots): picked once 25 coached shots are kept, costliest over
+  the last 3 sessions (weights 1 / 0.6 / 0.5, needs 3 times in 8+ chances); kept 3 sessions at least; done when the last
+  2 sessions (10+ chances) are at or under 2/3 of where it started; set aside after 6. A focus done or set aside is not
+  picked again for 14 days. Shown on the home card, as a cue in #tipLine at the start of Coach me (or in the plan's first
+  block card), and at the top of the session screen; its drill goes first in a timed session.
+- Watched shots: coach rows keep shown (false when the coach only watched). coachMark: a watched made ball is judged by
+  the next shot it left (look when the coach's own next was >= 0.45), never "speed was off"; the speed habits need shown.
+- Late make after the next shot: coachLate marks later shots planned with that ball (c.stale); not marked, not counted,
+  and the review says why.
+- Play screen: the bar has only Done; Reject plan gone; New rack moved into Menu (racks are found by themselves). The
+  cue finder runs only when the live plan is on.
+- Session screen: shots first; racks, stroke and balls-by-cut under "More numbers"; "Your game" folded.

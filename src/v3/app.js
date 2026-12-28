@@ -2,7 +2,7 @@
 // Watch: find the table, then every look runs the ball finder on the table strip, maps the balls to table inches and
 // hands them to the tracker (src/track.js), which keeps each ball's name and calls the shots. The screen shows what the
 // tracker knows; a tap on a ball renames it. Everything is written to the debug log for Save debug.
-const VERSION = 'V4.7.1';
+const VERSION = 'V4.8.0';
 const $ = s => document.querySelector(s);
 const KEY = 'chalkline.v3', BASE = new URL('./', location.href).href;
 const BALLCOL = ['#f4f1e8', '#e8c11d', '#2a52c9', '#d03a2f', '#6a3fa0', '#e8782a', '#1f8a4c', '#8c2433', '#16181b', '#e8c11d', '#2a52c9', '#d03a2f', '#6a3fa0', '#e8782a', '#1f8a4c', '#8c2433'];
@@ -169,10 +169,12 @@ function renderHome() {
     // (V4.7.1, owner Dec 28 17:36: "instead of just watching me play": the coach watches and coaches in the review; the plan
     // before each shot only if he turns it on)
     const slp = $('#segLivePlan'); if (slp) { slp.innerHTML = ''; for (const [v, l] of [[false, 'Just watch me'], [true, 'Show its plan']]) { const b = document.createElement('button'); b.textContent = l; b.className = !!A.livePlan === v ? 'on' : ''; b.onclick = () => { A.livePlan = v; save(); renderHome(); }; slp.appendChild(b); } }
-    const h = $('#coachTimeHint'); if (h) h.textContent = A.coachTime ? 'The coach builds the session: drills for what you are working on and racks to test it in play, in the order it thinks is best for you today. It keeps going if you do.' : 'Racks with the coach watching; the review after.'; }
+    const h = $('#coachTimeHint'); if (h) h.textContent = A.coachTime ? 'The coach builds the session: drills for what you are working on, then racks to try it in play. It keeps going if you do.' : 'Play racks; the coach watches and coaches you in the review after.'; }
+  // (V4.8: the coach card leads with what he is working on and how it is going)
+  if (typeof focusCard === 'function') focusCard(); // (review.js loads after this file; it draws the card itself then)
   const sv = $('#segView'); if (sv) { sv.innerHTML = ''; for (const [v, l] of [['cam', 'Camera picture'], ['top', 'Top view']]) { const b = document.createElement('button'); b.textContent = l; b.className = (A.view || 'cam') === v ? 'on' : ''; b.onclick = () => { A.view = v; save(); renderHome(); }; sv.appendChild(b); } }
   const sg = $('#segGame'); if (sg) { sg.innerHTML = ''; for (const g of [9, 8]) { const b = document.createElement('button'); b.textContent = g + '-ball'; b.className = g === (A.game || 9) ? 'on' : ''; b.onclick = () => { A.game = g; save(); renderHome(); }; sg.appendChild(b); } }
-  const gb = $('#goBtn small'); if (gb) gb.textContent = (A.game === 8 ? '8-ball, all fifteen balls: made balls, scratches, runs; the rack is over when the 8 goes in or only the cue ball is left.' : '9-ball: made balls, scratches, the first ball hit, runs; the rack is done by itself when only the cue ball is left.');
+  const gb = $('#goBtn small'); if (gb) gb.textContent = (A.game === 8 ? '8-ball' : '9-ball') + ': just your numbers, no coaching';
   const se = $('#segEng'); if (se) { se.innerHTML = ''; for (const [v, l] of [['cpu', 'Processor'], ['gpu', 'Graphics chip']]) { const b = document.createElement('button'); b.textContent = l; b.className = v === A.engine ? 'on' : ''; b.onclick = () => { A.engine = v; save(); renderHome(); }; se.appendChild(b); } }
   const eh = $('#engHint'); if (eh) eh.textContent = A.engine === 'gpu' ? 'About 4 times faster. If Safari closes the page here, the app goes back to the processor by itself.' : 'Steady. ' + (window.crossOriginIsolated ? 'Uses several cores.' : 'One core: reload the page once if this stays.');
   if (CRASH) { $('#crashCard').hidden = false; $('#crashText').textContent = 'V' + String(CRASH.version || '').replace(/^V/, '') + ' stopped after ' + (CRASH.secs || 0) + ' s and ' + (CRASH.looks || 0) + ' looks, on the ' + (CRASH.engine === 'webgpu' ? 'graphics chip' : CRASH.engine === 'wasm' ? 'processor (' + (CRASH.threads || 1) + ' core' + ((CRASH.threads || 1) > 1 ? 's' : '') + ')' : 'way in') + ', while ' + ({ look: 'looking at the table', done: 'between looks', start: 'starting', camera: 'starting the camera', finder: 'starting the ball finder', table: 'finding the table' }[CRASH.step] || CRASH.step) + '.' + (CRASH.engine === 'webgpu' ? ' The processor is selected now.' : ''); }
@@ -269,7 +271,10 @@ function strokeMenuHtml() {
 }
 // the pick made on the home screen, started once the table is found
 function runPending() {
-  tipHide(); const p = A.pending; A.pending = null; if (!p) return; dbg('pending', p);
+  tipHide(); const p = A.pending; A.pending = null;
+  // (V4.8: Coach me opens with the one thing he is working on, a single cue, then the coach is quiet)
+  if (A.mode === 'coach' && !p) { try { const fw = focusWords(); if (fw.cue) blockCard('Tonight: ' + fw.head.replace(/^Working on: /, '').toLowerCase().replace(/^./, c => c.toUpperCase()), fw.cue); } catch (e) { } }
+  if (!p) return; dbg('pending', p);
   if (p.kind === 'plan') planBegin(p.mins); else if (p.kind === 'drill') drillStart(p.id, p.round); else if (p.kind === 'bu') buStart(p.which); else if (p.kind === 'stest' && A.mode === 'coach') { stStart(p.test); toast(TESTS[p.test].name + ': ' + TESTS[p.test].say(TESTS[p.test].steps[0]), 6000); }
 }
 $('#dbgHome').onclick = () => saveDebug($('#dbgHome'));
@@ -336,7 +341,7 @@ async function start(mode) {
   if (A.sess && DBG.ev.length) dbgPersist(); try { PREV = JSON.parse(localStorage.getItem(KEY + '.dbg') || 'null'); } catch (e) { }
   DBG.t0 = Date.now(); DBG.ev = []; DBG.looks = []; DBG.drop = 0; A.pics.clear(); A.taps = []; A.nShots = 0; A.looks = 0;
   A.rackOver = false; A.rackStill = 0; A.rackBreak = false; A.plan = null; A.cool = 0;
-  A.P = makeP(A.ft); A.tk = makeTracker(A.P, Object.assign(TK_OPTS(A.mode), { stance: stanceAt, shallow: shallowGet() })); A.sess = { t0: Date.now(), sid: DBG.t0, version: VERSION, ft: A.ft, mode: A.mode, game: A.mode === 'play' ? (A.game || 9) : null, shots: [], rack: 1, rackOpen: false }; $('#rackBtn').hidden = A.mode !== 'play'; $('#rejectBtn').hidden = true; A.strokeCheck = false; A.drill = null; $('#drillTag').hidden = true; A.sess.drillTries = []; A.handsN = 0; A.handsT = 0; A.drillReadyOf = new Map(); A.drillStOf = new Map();
+  A.P = makeP(A.ft); A.tk = makeTracker(A.P, Object.assign(TK_OPTS(A.mode), { stance: stanceAt, shallow: shallowGet() })); A.sess = { t0: Date.now(), sid: DBG.t0, version: VERSION, ft: A.ft, mode: A.mode, game: A.mode === 'play' ? (A.game || 9) : null, shots: [], rack: 1, rackOpen: false }; $('#rackBtn').hidden = true; $('#rejectBtn').hidden = true; A.strokeCheck = false; A.drill = null; $('#drillTag').hidden = true; A.sess.drillTries = []; A.handsN = 0; A.handsT = 0; A.drillReadyOf = new Map(); A.drillStOf = new Map();
   STORE.begin(DBG.t0, { t0: DBG.t0, version: VERSION, ft: A.ft }); WATCH.nClips = 0; A.diaFit = null; A.ballZ = ballZ();
   $('#home').hidden = true; $('#sum').hidden = true; $('#cam').hidden = false; tipShow(); A.phase = 'boot'; A.frozen = false; A.findN = 0; A.live = true; setStatus('Starting the camera…');
   dbg('start', { mode: A.mode, ft: A.ft, version: VERSION, engine: A.engine, isolated: !!window.crossOriginIsolated, ballZ: A.ballZ }); CRASH = null; $('#crashCard').hidden = true; crumb('start');
@@ -1051,7 +1056,7 @@ function watchFrame() {
   for (const c of W.clips) if (!c.done && t <= c.until && (A.strokeCheck || W.fc % 2 === 0)) c.frames.push(fr);
   for (const c of W.clips) if (!c.done && t > c.until) clipEnd(c);
   W.clips = W.clips.filter(c => !c.done);
-  if (A.mode === 'coach' && A.view === 'top' && performance.now() - CUEL.t > 500) { CUEL.t = performance.now(); try { cueLie(t); } catch (e) { if (!CUEL.err) { CUEL.err = 1; dbg('error', { m: 'cue lie ' + String(e && e.message || e).slice(0, 120) }); } } }
+  if (A.mode === 'coach' && A.view === 'top' && !coachQuiet() && performance.now() - CUEL.t > 500) { CUEL.t = performance.now(); try { cueLie(t); } catch (e) { if (!CUEL.err) { CUEL.err = 1; dbg('error', { m: 'cue lie ' + String(e && e.message || e).slice(0, 120) }); } } }
   try { strokeFrame(img, t); } catch (e) { if (!STK.err) { STK.err = 1; dbg('error', { m: 'stroke ' + String(e && e.message || e).slice(0, 120) }); } }
   try { folFrame(img, t0 / 1000); } catch (e) { if (!FOL.err) { FOL.err = 1; dbg('error', { m: 'follow ' + String(e && e.message || e).slice(0, 120) }); } }
   W.n++; W.ms += performance.now() - t0; W.nc += fr.nc; W.ch += fr.ch;
@@ -1931,7 +1936,7 @@ function coachLook() {
 function coachDone(id, r) {
   CO.busy = false; if (id !== CO.id) return;
   if (!r || r.error) { if (r && r.error) dbg('error', { m: 'coach ' + r.error.slice(0, 120), balls: CO.pending, opts: coachOpts() }); CO.plan = null; return; }
-  CO.plan = r; CO.balls = CO.pending; CO.poly = null; $('#rejectBtn').hidden = A.mode !== 'coach';
+  CO.plan = r; CO.balls = CO.pending; CO.poly = null; // (V4.8: no Reject plan button: the coach watches, and nothing is pressed in play)
   const cnt = { green: 0, red: 0, blocked: 0 }; if (r.cells) for (const v of r.cells) { if (v === 1) cnt.green++; else if (v === 3) cnt.red++; else if (v === 4) cnt.blocked++; }
   dbg('coach_plan', { posSd: coachOpts().posSd, order: r.order, A: r.A, B: r.B, C: r.C, inHand: !!r.inHand, noShot: r.noShot || null, spot: r.spot && r.spot.map(r1), path: r.path ? { shot: r.path.shot, kind: r.path.kind, cut: r.path.cut, stroke: r.path.stroke || null, make: r.path.make, next: r.path.next, legal: r.path.legal, opp: r.path.opp, alt: r.path.alt || null, alts: r.path.alts || null, n: (r.path.pts || []).length, end: r.path.p && r.path.p.map(r1) } : null, route: r.route ? { kind: r.route.kind, s: r.route.s } : null, fan: r.zoneFan ? { g: r.zoneFan.g, y: r.zoneFan.y, phi: r.zoneFan.phi, s: r.zoneFan.s, onLine: r.zoneFan.onLine, r0: r.zoneFan.r0, r1: r.zoneFan.r1, rm: r.zoneFan.rm, q0: r.zoneFan.q0, qmax: r.zoneFan.qmax } : null, target: r.target ? r.target.map(r1) : null, tight: r.path && r.path.tight || null, thin: r.path ? r.path.fanThin : null, cells: cnt, ms: r.ms, balls: CO.balls });
 }
@@ -2015,6 +2020,7 @@ function coachShotEnd(sh, row, row1) {
   // (V4.7: the shot's family: the coach's own, or for his own way the coach's best plan for the pocket he went for)
   try { const alt = c.tried === 'other' && c.otherPocket != null && p.path && p.path.alts ? p.path.alts.find(a => a.pocket === c.otherPocket && a.kind === 'pot') : null;
     c.fam = c.tried === 'plan' ? p.path && p.path.stroke && p.path.stroke.fam : alt ? alt.fam : null; if (c.fam && c.tried) famAdd(c.fam, c.madeA, c.tried === 'plan' && (c.landed === 'green' || c.landed === 'yellow'), 'game'); } catch (e) { }
+  c.shown = !coachQuiet(); // (V4.8: whether he saw the plan; watched, his speed is not judged against a plan he never saw)
   row1.coach = c; dbg('coach_shot', Object.assign({ n: sh.n }, c)); setTimeout(() => coachSay(c), 2300);
   fitStart(sh, p, c, st.balls);
 }
@@ -2071,7 +2077,11 @@ function coachSay(c) {
 // a ball found in late (V3.25: Nov 17 22:50 had five planned balls found in late, each first said "outside the zone"): the
 // shot's coaching row made, and where the cue ball stopped graded
 function coachLate(n) {
-  if (A.mode !== 'coach') return; const rec = CO.fits.get(n.n), row = A.sess && A.sess.shots.find(s => s.n === n.n), c = row && row.coach; if (!c || c.madeA || n.num !== c.An) return;
+  if (A.mode !== 'coach') return;
+  // (Dec 27 18:27 shot 19, flagged by the owner: the 5 went in on shot 18 but was found in 18 s late, after shot 19 was
+  // played, and shot 19's plan kicked at a 5 that was gone): a later shot planned with that ball still on the table is
+  // marked, and its review does not judge it
+  if (n.num != null) for (const r of A.sess.shots) { const q = r.coach; if (r.n > n.n && q && q.rv && (q.rv.balls || []).some(b => b[0] === n.num)) { q.stale = n.num; dbg('coach_stale', { n: r.n, num: n.num }); } } const rec = CO.fits.get(n.n), row = A.sess && A.sess.shots.find(s => s.n === n.n), c = row && row.coach; if (!c || c.madeA || n.num !== c.An) return;
   c.madeA = true; c.pocketA = n.pocket != null ? n.pocket : null; const fan = rec ? rec.fan : null; if (fan && c.cueAt) c.landed = COACH.fanGrade(fan, c.cueAt[0], c.cueAt[1]) || 'out';
   dbg('coach_late', { n: n.n, landed: c.landed });
 }
@@ -2460,7 +2470,8 @@ function drlvSet(id, v) { const d = drlv(); d[id] = v; try { localStorage.setIte
 function planDrills() {
   // the drills for the families being built, furthest behind first; then the ones that keep every family sharp
   const F = famGet(), want = Object.keys(F.f).filter(k => F.f[k].st === 'build').sort((a, b) => (famRate(F.f[a].r, 15) || 0) - (famRate(F.f[b].r, 15) || 0)).map(k => FAM_DRILL[k.split('-')[0]] || 'cut');
-  return [...new Set(want.concat(['cut', 'stop', 'thin', 'bank']))];
+  let fd = null; try { fd = focusWords().drill; } catch (e) { } // (V4.8: the drill for what he is working on comes first)
+  return [...new Set((fd ? [fd] : []).concat(want, ['cut', 'stop', 'thin', 'bank']))];
 }
 function planBegin(mins) {
   if (!A.tk) return; let last = 0; try { last = Math.max(0, ...REVIEW.history().map(x => x.t0 || 0).filter(t => t < A.sess.t0)); } catch (e) { }
@@ -2478,7 +2489,8 @@ function planNext() {
     drillStart(b.id, round); if (!dd.rounds && A.drill) { A.drill.level = Math.min(Math.max(0, dd.levels.length - 3), b.level != null ? b.level : lv); drillSetup(); }
     A.sess.mode = 'coach'; b.label = (b.warm ? 'Warm-up: ' : '') + dd.name + ', ' + b.shots + ' shots';
     const prevD = P.done[P.done.length - 1], prevT = prevD && prevD.kind === 'drill' ? (A.sess.drillTries || []).slice(prevD.tries0).filter(t => t.id === prevD.id) : null;
-    blockCard((P.done.length ? 'Next: ' : 'First: ') + b.label, (prevT && prevT.length ? 'Done: made ' + prevT.filter(t => t.made).length + ' of ' + prevT.length + '. ' : '') + (b.warm ? 'You haven\'t played for a while, so an easy start.' : b.easy ? 'A little easier for a few shots, then back to it later.' : 'Set the balls on the X marks.')); }
+    let fc = ''; if (!P.done.length) try { const fw = focusWords(); if (fw.cue) fc = fw.head + '. '; } catch (e) { }
+    blockCard((P.done.length ? 'Next: ' : 'First: ') + b.label, fc + (prevT && prevT.length ? 'Done: made ' + prevT.filter(t => t.made).length + ' of ' + prevT.length + '. ' : '') + (b.warm ? 'You haven\'t played for a while, so an easy start.' : b.easy ? 'A little easier for a few shots, then back to it later.' : 'Set the balls on the X marks.')); }
   else { drillStop(); A.mode = 'coach'; A.sess.mode = 'coach'; CO.plan = null; CO.sig = ''; CO.atStart = null; Object.assign(A.tk.O, { practice: true, autoRack: false, rackNew: false }); b.label = 'Racks with the coach, about ' + b.min + ' min';
     const prevD = P.done[P.done.length - 1], prevT = prevD && prevD.kind === 'drill' ? (A.sess.drillTries || []).slice(prevD.tries0).filter(t => t.id === prevD.id) : null;
     blockCard('Next: ' + b.label, (prevT && prevT.length ? DRILL.byId(prevD.id).name + ' done: made ' + prevT.filter(t => t.made).length + ' of ' + prevT.length + '. ' : '') + (A.livePlan ? 'Rack the balls and play; the coach plans each shot.' : 'Rack the balls and play; the coach watches.')); }
@@ -2757,7 +2769,7 @@ $('#card').addEventListener('click', e => {
   if (a === 'accept') acceptTable(); else if (a === 'retry') refind(); else if (a === 'manual') beginManual();
   else if (a === 'undo') { if (A.man && A.man.length) A.man.pop(); if (A.man) manualCard(); }
   else if (a === 'view') { A.view = A.view === 'top' ? 'cam' : 'top'; save(); dbg('view', { v: A.view }); hideCard(); } // (V4.2, owner Dec 27 21:00: switch during play, from the Menu)
-  else if (a === 'home') goHome(); else if (a === 'close') hideCard(); else if (a === 'refind') { hideCard(); refind(); }
+  else if (a === 'home') goHome(); else if (a === 'close') hideCard(); else if (a === 'refind') { hideCard(); refind(); } else if (a === 'rack') { hideCard(); $('#rackBtn').onclick(); }
   else if (a === 'dbg') saveDebug(b); else if (a === 'useman') useManual();
   else if (a === 'drills') drillMenu(); else if (a === 'drill_stop') drillStop();
   else if (a === 'bu_menu') buMenu(); else if (a === 'bu_stop' || a === 'bu_close') buStop(); else if (a === 'bu_fix') buFix();
@@ -2767,7 +2779,7 @@ $('#card').addEventListener('click', e => {
   // full-rate close-up clips it added were for checking the measure, done on Nov 2, and its message after each shot asked
   // the player to look at the phone. A.strokeCheck stays false.)
 });
-$('#menuBtn').onclick = () => showCard('<div><b>Menu</b><p>' + (A.tk ? A.tk.S.shots.length + ' shots so far.' : '') + '</p></div><div class="row">' + (A.stest ? '<button class="btn" data-act="st_stop">Stop the ' + TESTS[A.stest.kind].name.toLowerCase() + '</button>' : '') + (A.bu ? '<button class="btn" data-act="bu_stop">Stop the BU exam</button>' : '') + (A.mode === 'tablecheck' ? '<button class="btn" data-act="tc_next">Table check: next spot</button><button class="btn" data-act="tc_done">Table check: spots so far</button>' : '') + (A.drill ? '<button class="btn" data-act="drill_stop">Stop the drill: ' + DRILL.byId(A.drill.id).name + '</button>' : '') + (A.mode === 'coach' && !A.stest ? '<button class="btn" data-act="view">' + (A.view === 'top' ? 'Show the camera picture' : 'Show the top view') + '</button>' : '') + '<button class="btn" data-act="refind">Find the table again</button><button class="btn" data-act="dbg">Save debug</button><button class="btn" data-act="home">Home</button><button class="btn" data-act="close">Close</button></div>');
+$('#menuBtn').onclick = () => showCard('<div><b>Menu</b><p>' + (A.tk ? A.tk.S.shots.length + ' shots so far.' : '') + '</p></div><div class="row">' + (A.stest ? '<button class="btn" data-act="st_stop">Stop the ' + TESTS[A.stest.kind].name.toLowerCase() + '</button>' : '') + (A.bu ? '<button class="btn" data-act="bu_stop">Stop the BU exam</button>' : '') + (A.mode === 'tablecheck' ? '<button class="btn" data-act="tc_next">Table check: next spot</button><button class="btn" data-act="tc_done">Table check: spots so far</button>' : '') + (A.drill ? '<button class="btn" data-act="drill_stop">Stop the drill: ' + DRILL.byId(A.drill.id).name + '</button>' : '') + (A.mode === 'coach' && !A.stest ? '<button class="btn" data-act="view">' + (A.view === 'top' ? 'Show the camera picture' : 'Show the top view') + '</button>' : '') + (A.mode === 'play' || A.mode === 'coach' ? '<button class="btn" data-act="rack">New rack (it is usually found by itself)</button>' : '') + '<button class="btn" data-act="refind">Find the table again</button><button class="btn" data-act="dbg">Save debug</button><button class="btn" data-act="home">Home</button><button class="btn" data-act="close">Close</button></div>');
 // (pressed again after the rack was done by itself, or twice: no shot since, so it is not another rack)
 $('#rackBtn').onclick = () => { if (!A.tk) return; const dup = A.tk.S.setup && A.tk.S.shots.length === A.tk.S.rackAt; A.tk.newRack(); flushShots(); PATH.clear(); rackOpen(); dbg('new_rack', dup ? { dup: true } : {}); toast('New rack. Names come once the break spreads the balls.'); };
 let toastT = 0;

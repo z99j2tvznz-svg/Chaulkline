@@ -156,6 +156,16 @@ body.topv #coachSay b { font-size: 22px; } body.topv #coachSay span { font-size:
 .sect { color: var(--muted); font: 600 12px var(--f); letter-spacing: .08em; text-transform: uppercase; margin: 10px 2px -2px; }
 .gox { display: flex; flex-direction: column; align-items: stretch; gap: 8px; cursor: default; }
 .gobtn { all: unset; display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; align-items: center; cursor: pointer; }
+/* V4.8 home: the coach first, two tiles, the rest folded away */
+.coachHero { background: linear-gradient(160deg, rgba(89,214,232,.22), rgba(89,214,232,.08)); border-color: rgba(89,214,232,.55); padding: 16px 18px 18px; }
+.coachHero h2 { margin: 0 0 4px; font-size: 21px; }
+#focusCue { color: #eafcff; margin-top: 8px; font-style: italic; }
+.bigGo { width: 100%; min-height: 56px; margin-top: 14px; font-size: 19px; font-weight: 600; }
+.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.tile { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 14px 16px; min-height: 84px; text-align: left; cursor: pointer; color: inherit; font: inherit; }
+.tile b { font-size: 17px; font-weight: 600; } .tile small { color: var(--muted); font-size: 13px; }
+details.more .go { margin-top: 8px; width: 100%; }
+#svView { margin: 4px 0 8px; }
 .gobtn b { font-weight: 600; font-size: 19px; } .gobtn small { grid-column: 1; color: var(--muted); font-size: 13px; } .gobtn i { grid-row: 1 / span 2; grid-column: 2; font-style: normal; font-weight: 300; font-size: 28px; color: var(--accent); }
 .go.alt { background: var(--glass2); border-color: var(--glass-line); min-height: 60px; }
 details.card summary { cursor: pointer; list-style: none; } details.card summary::-webkit-details-marker { display: none; } details.card summary::after { content: ' ›'; color: var(--accent); } details.card[open] summary::after { content: ' ⌄'; }
@@ -168,32 +178,55 @@ details.card > .card { margin-top: 10px; padding: 10px 0 0; background: none; bo
 <div id="home">
   <div class="wrap">
     <div><h1 class="brand">Chalk<span>line</span><span class="ver" id="verTag"></span></h1>
-      <p class="lead">Pick what you are doing, set the phone where it sees the whole table (upright or sideways), and play. Once you start, you never have to touch the phone.</p></div>
+      <p class="lead">Set the phone where it sees the whole table, pick, and play. You won't have to touch it again until you're done.</p></div>
     <button class="btn primary" id="updBtn" hidden></button>
-    <div class="sect">At the table</div>
-    <div class="go glass gox"><button class="gobtn" id="goBtn"><b>Play a rack</b><small>Made balls, scratches, the first ball hit and runs, called by themselves; a new rack is found by itself.</small><i>›</i></button><div class="seg" id="segGame"></div></div>
-    <div class="go glass gox"><button class="gobtn" id="coachBtn"><b>Coach me</b><small>Set out a few balls, the 9 always on, and run them in order. Before each shot: the pocket, the stroke in your own tips and speed, why, and where the cue ball should go. After it: a few words on the pot, the speed and the shape. The coach learns your touch as you play.</small><i>›</i></button><div class="lbl">Your level (Fargo, about); the coaching plays one level up</div><div class="seg" id="segFargo"></div><div class="lbl" style="margin-top:10px">Coaching</div><div class="lbl" style="margin-top:8px">While you play</div><div class="seg" id="segLivePlan"></div><div class="lbl" style="margin-top:8px">How much time have you got?</div><div class="seg" id="segCoachTime"></div><div class="lbl" id="coachTimeHint" style="margin-top:6px"></div><div id="segViewWrap"><div class="lbl" style="margin-top:10px">Show</div><div class="seg" id="segView"></div></div></div>
-    <button class="go glass" id="pracBtn"><b>Practice</b><small>Set balls where you like and shoot. Moving or picking up balls is fine; tries of the same shot are put together.</small><i>›</i></button>
-    <button class="go glass" id="drillsBtn"><b>Drills</b><small>Pick a drill or the BU Exam here; the balls go on X marks on the cloth and every shot is scored by itself.</small><i>›</i></button>
-    <div class="sect">Set up</div>
-    <button class="go glass alt" id="strokeBtn"><b>Your stroke</b><small id="strokeSub">Three short tests the coaching uses: how hard your soft, medium and hard are, what a tip of side does on your table, and your draw and follow.</small><i>›</i></button>
-    <button class="go glass alt" id="tchkBtn"><b>Table check</b><small>Find the table and see how well the outline sits, rail by rail; from a few spots, with four balls on the cushions, it works out how true the ball positions read.</small><i>›</i></button>
-    <div class="sect">Away from the table</div>
-    <a class="go glass alt" id="aimLink" href="aim/"><b>Aim trainer</b><small>See the shot from behind the cue ball, swing the cue and shoot, then see where the ghost ball really was and whether you cut it thin or thick.</small><i>›</i></a>
+    <div class="card glass" id="crashCard" hidden><h2>Last time the app stopped unexpectedly</h2><p class="lbl" id="crashText" style="margin:0 0 10px"></p><div class="lbl">Tap Save debug under More: the file includes that session.</div></div>
+    <div class="card glass coachHero" id="coachCard">
+      <div class="sect" style="margin:0 0 6px">Your coach</div>
+      <h2 id="focusHead">Getting to know your game</h2>
+      <div class="lbl" id="focusLine"></div>
+      <div class="lbl" id="focusCue" hidden></div>
+      <div class="lbl" style="margin-top:12px">How long?</div><div class="seg" id="segCoachTime"></div>
+      <div class="lbl" id="coachTimeHint" style="margin-top:6px"></div>
+      <button class="btn primary bigGo" id="coachBtn">Coach me</button>
+    </div>
+    <div class="tiles">
+      <button class="tile glass" id="goBtn"><b>Track a rack</b><small>Just your numbers, no coaching</small></button>
+      <button class="tile glass" id="drillsBtn"><b>Drills</b><small>Balls on X marks, scored for you</small></button>
+    </div>
     <div class="card glass" id="lastCard" hidden><h2>Last session</h2><div id="lastList"></div><div class="row" style="margin-top:10px"><button class="btn primary" id="lastOpen">Review it shot by shot</button></div></div>
     <div class="card glass" id="histCard" hidden><h2>Your sessions</h2><div class="lbl">Share of shots that made a ball, session by session</div><div id="histChart"></div><div id="histCuts" hidden></div><div id="histList"></div></div>
-    <div class="card glass" id="gateCard" hidden><h2>Tracking scoreboard</h2><div id="gateRows"></div><div class="lbl" id="gateNote" style="margin-top:8px"></div></div>
+    <details class="card glass more"><summary><h2 style="display:inline">More</h2></summary>
+      <button class="go glass" id="pracBtn"><b>Practice</b><small>Set balls where you like and shoot. Tries of the same shot are put together.</small><i>›</i></button>
+      <button class="go glass alt" id="strokeBtn"><b>Your stroke</b><small id="strokeSub">Three short tests the coach uses.</small><i>›</i></button>
+      <button class="go glass alt" id="tchkBtn"><b>Table check</b><small>How well the app sees your table, rail by rail.</small><i>›</i></button>
+      <a class="go glass alt" id="aimLink" href="aim/"><b>Aim trainer</b><small>Away from the table: aim and see if you cut it thin or thick.</small><i>›</i></a>
+      <div class="card glass" id="gateCard" hidden><h2>Tracking scoreboard</h2><div id="gateRows"></div><div class="lbl" id="gateNote" style="margin-top:8px"></div></div>
+      <div class="row" style="margin-top:8px"><button class="btn" id="dbgHome">Save debug</button><a class="old" href="v2/">Old version (2.3.3)</a></div>
+    </details>
     <details class="card glass"><summary><h2 style="display:inline">Settings</h2></summary>
-      <div class="lbl" style="margin:10px 0 8px">Table size</div><div class="seg" id="segFt"></div>
+      <div class="lbl" style="margin:10px 0 8px">Your level (Fargo, about); the coach plays one level up</div><div class="seg" id="segFargo"></div>
+      <div class="lbl" style="margin:12px 0 8px">While you play, the coach</div><div class="seg" id="segLivePlan"></div>
+      <div id="segViewWrap"><div class="lbl" style="margin:12px 0 8px">The screen shows</div><div class="seg" id="segView"></div></div>
+      <div class="lbl" style="margin:12px 0 8px">Track a rack plays</div><div class="seg" id="segGame"></div>
+      <div class="lbl" style="margin:12px 0 8px">Table size</div><div class="seg" id="segFt"></div>
       <div class="lbl" style="margin:12px 0 8px">Ball finder runs on</div><div class="seg" id="segEng"></div><div class="lbl" id="engHint" style="margin-top:8px"></div>
     </details>
+    <div class="card glass"><h2>New in V4.8: a cleaner app, and a coach with one thing for you</h2><ul>
+      <li>The coach picks one thing for you to work on once it has seen enough of your shots, and keeps it for a few sessions. It is at the top of the home screen with how it is going, said once when you start, and checked in the review. When it fades, the coach says so and picks the next one.</li>
+      <li>A new home screen: Coach me first, Track a rack and Drills beside it, the rest under More and Settings.</li>
+      <li>While you play there is one button, Done. New racks are found by themselves (New rack is still in Menu if one is missed).</li>
+      <li>The review shows one drawing at a time: "Your shot" with the tracker's stray lines cleaned out, or "The coach's way". The session screen leads with the coach; the other numbers are folded away.</li>
+      <li>With the coach only watching, a made ball with other position than the coach would have played is your own plan, not a mis-hit, and is judged by the next shot it left.</li>
+      <li>A ball seen going in late (Dec 27 18:27, the 5) no longer leaves the next shot judged against a plan with that ball still on the table. Side-pocket banks that come in nearly along the rail are no longer offered, and a ball just beside your cue line no longer rules out draw.</li>
+    </ul></div>
+    <details class="card glass"><summary><h2 style="display:inline">Earlier versions</h2></summary>
     <div class="card glass"><h2>New in V4.7.1: the coach watches</h2><ul>
       <li>Coach me watches you play by default and coaches in the review afterwards. If you want its plan before every shot, pick "Show its plan" under "While you play".</li>
       <li>In a timed session the top view stays on through the drills, with the X marks drawn on it. When a block ends, a card in the middle of the screen says how the drill went and what comes next.</li>
       <li>Cue raised over a ball behind the cue ball: the coach now allows a little draw (Dec 27 17:21, shot 1: it could only roll forward, behind the 4).</li>
       <li>When the coach's own plan leaves a hard next shot, the review says so, and no longer marks your way as the worse choice.</li>
     </ul></div>
-    <details class="card glass"><summary><h2 style="display:inline">Earlier versions</h2></summary>
     <div class="card glass"><h2>New in V4.7: one coach that learns your shots</h2><ul>
       <li>One Coach me. Its plan before each shot is the shot a strong player would play, and the review after the session coaches the shots that need it. The two styles are gone.</li>
       <li>How much time have you got? Pick 30 minutes, an hour or two hours under Coach me, and the coach builds the session: drills for what you are working on, then racks to test it in play, in the order it thinks best today. A warm-up first if you haven't played for a while. No block is longer than about 15 minutes, the next one starts by itself, and it keeps going past your time if you do. "Just play" is racks with the coach.</li>
@@ -387,8 +420,6 @@ details.card > .card { margin-top: 10px; padding: 10px 0 0; background: none; bo
       <li>From V3.2: tap any shot after a session to see it from above with its pictures and clip; your stroke from the side, read on every shot.</li>
     </ul></div>
     </details>
-    <div class="card glass" id="crashCard" hidden><h2>Last time the app stopped unexpectedly</h2><p class="lbl" id="crashText" style="margin:0 0 10px"></p><div class="lbl">Tap Save debug below: the file includes that session.</div></div>
-    <div class="row"><button class="btn" id="dbgHome">Save debug</button><a class="old" href="v2/">Old version (2.3.3)</a></div>
     <div id="homeMsg"></div>
   </div>
   <div id="hsheet" hidden><div class="card glass" id="hsheetIn"></div></div>
@@ -399,7 +430,7 @@ details.card > .card { margin-top: 10px; padding: 10px 0 0; background: none; bo
   <canvas id="ov" aria-label="Table camera"></canvas>
   <div id="top"><div class="glass" id="status"></div><button class="tb glass" id="menuBtn">Menu</button></div>
   <div id="card" class="glass" hidden></div>
-  <div id="bar"><button class="tb glass" id="rejectBtn" hidden>Reject plan</button><button class="tb glass" id="rackBtn">New rack</button><button class="tb glass" id="endBtn">End session</button></div>
+  <div id="bar"><button class="tb glass" id="rejectBtn" hidden>Reject plan</button><button class="tb glass" id="rackBtn" hidden>New rack</button><button class="tb glass" id="endBtn">Done</button></div>
 </div>
 
 <div id="sum" hidden>
@@ -407,12 +438,14 @@ details.card > .card { margin-top: 10px; padding: 10px 0 0; background: none; bo
     <div><h1 class="brand" style="font-size:22px" id="sumTitle">Session over</h1><div class="lbl" id="sumSub"></div></div>
     <div id="sumHero"></div>
     <div class="stats six" id="sumStats"></div>
-    <div class="card glass" id="sumStrokeCard" hidden><h2>Your stroke</h2><div id="sumStroke"></div></div>
+    <div class="card glass"><h2>Shots</h2><div class="lbl" style="margin:-4px 0 6px">Tap a shot to see it from above.</div><div id="sumList"></div></div>
     <div class="card glass" id="sumDrillCard" hidden><h2>Drills</h2><div id="sumDrills"></div></div>
-    <div class="card glass" id="sumShotsCard" hidden><h2>Balls you made</h2><div id="sumShots"></div></div>
     <div class="card glass" id="sumRepeatCard" hidden><h2>Shots you set up again</h2><div class="lbl" style="margin:-4px 0 6px">The same shot tried more than once: all the tries on one drawing.</div><div id="sumRepeats"></div></div>
+    <details class="card glass"><summary><h2 style="display:inline">More numbers</h2></summary>
     <div class="card glass" id="sumRackCard"><h2>Racks</h2><div id="sumRacks"></div></div>
-    <div class="card glass"><h2>Shots</h2><div class="lbl" style="margin:-4px 0 6px">Tap a shot to see it from above, with its pictures and clip.</div><div id="sumList"></div></div>
+    <div class="card glass" id="sumStrokeCard" hidden><h2>Your stroke</h2><div id="sumStroke"></div></div>
+    <div class="card glass" id="sumShotsCard" hidden><h2>Balls you made</h2><div id="sumShots"></div></div>
+    </details>
     <div class="row"><button class="btn primary" id="sumAgain">Start again</button><button class="btn" id="sumDbg">Save debug</button><button class="btn" id="sumHome">Home</button></div>
   </div>
 </div>
@@ -421,6 +454,7 @@ details.card > .card { margin-top: 10px; padding: 10px 0 0; background: none; bo
   <div class="row svhead"><h2 id="svTitle"></h2><button class="btn" id="svClose">Close</button></div>
   <div class="lbl" id="svWords"></div>
   <div class="lbl" id="svStroke" hidden></div>
+  <div class="seg" id="svView" hidden></div>
   <div id="svTable"></div>
   <div id="svCoach" class="card glass" hidden></div>
   <div class="seg" id="svSeg"></div>

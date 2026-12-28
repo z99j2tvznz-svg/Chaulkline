@@ -130,6 +130,7 @@ test('V3 coaching test: the plan for the balls at rest, drawn without errors', {
     // V4.0: the home screen's Drills and Your stroke sheets: the drills, the BU Exam and the three stroke tests, each with what
     // it found so far; picked there, they start once the table is found (runPending)
     await page.click('#drillsBtn'); assert.ok(await page.isVisible('#hsheet [data-drill=cut]')); await page.click('#hsheet [data-act=bu_menu]'); assert.ok(await page.isVisible('#hsheet [data-bu=all]')); await page.click('#hsheet [data-act=close]');
+    await page.evaluate(() => { document.querySelector('details.more').open = true; }); // (V4.8: under More)
     await page.click('#strokeBtn'); assert.strictEqual(await page.locator('#hsheet [data-st]').count(), 3); assert.match(await page.textContent('#hsheet'), /Not done yet/); await page.click('#hsheet [data-act=close]'); assert.ok(await page.isHidden('#hsheet'));
     await page.evaluate(() => { window.__v3.A.livePlan = true; }); // (V4.7.1: the live plan is a choice; this test checks it)
     await page.click('#coachBtn');
