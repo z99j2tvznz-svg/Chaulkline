@@ -2,7 +2,7 @@
 // Watch: find the table, then every look runs the ball finder on the table strip, maps the balls to table inches and
 // hands them to the tracker (src/track.js), which keeps each ball's name and calls the shots. The screen shows what the
 // tracker knows; a tap on a ball renames it. Everything is written to the debug log for Save debug.
-const VERSION = 'V4.8.0';
+const VERSION = 'V4.9.0';
 const $ = s => document.querySelector(s);
 const KEY = 'chalkline.v3', BASE = new URL('./', location.href).href;
 const BALLCOL = ['#f4f1e8', '#e8c11d', '#2a52c9', '#d03a2f', '#6a3fa0', '#e8782a', '#1f8a4c', '#8c2433', '#16181b', '#e8c11d', '#2a52c9', '#d03a2f', '#6a3fa0', '#e8782a', '#1f8a4c', '#8c2433'];
@@ -232,7 +232,13 @@ async function renderGate() {
 renderGate();
 $('#goBtn').onclick = () => start('play');
 $('#pracBtn').onclick = () => start('practice');
-$('#coachBtn').onclick = () => { if (A.coachTime) A.pending = { kind: 'plan', mins: A.coachTime }; start('coach'); };
+// V4.9 (owner, Dec 28 04:16: "when you start the coach me there are several drills that do the same thing ... the player
+// gets 4 choices of what they want to start with but then the coach takes over from there so the player doesn't know what's
+// next"): with a time picked, Coach me shows what the coach wants to work on tonight and four drills for it; he picks the
+// one to start with, and from then on the coach chooses each block and says only the one he is on.
+$('#coachBtn').onclick = () => { if (!A.coachTime) { start('coach'); return; } const g = coachGroup(), ch = startChoices(g); dbg('coach_choices', { grp: g.grp, why: g.why, ids: ch.map(d => d.id) });
+  hsheet('<div><b>Tonight: ' + GROUP_WORD[g.grp] + '</b><p>' + g.why + ' Pick where to start; the coach takes it from there.</p></div><div class="dlist">' +
+    ch.map(d => '<button class="btn" data-cstart="' + d.id + '"><b>' + d.name + '</b><small>' + d.about + '</small></button>').join('') + '</div><div class="row"><button class="btn" data-act="close">Not now</button></div>'); };
 $('#tchkBtn').onclick = () => start('tablecheck');
 // V4.0 (owner, Dec 27: rebuild the menus to reflect what the owner wants; Nov 3: the player says what they are doing in the
 // menu first, then never has to touch the phone): a drill, the BU Exam or a stroke test is picked on the home screen; the
@@ -246,6 +252,7 @@ $('#hsheet').addEventListener('click', e => {
   if (b.dataset.act === 'close') { hsheetClose(); return; }
   if (b.dataset.act === 'bu_menu') { hsheet(buMenuHtml(true)); return; }
   if (b.dataset.drill) { hsheetClose(); A.pending = { kind: 'drill', id: b.dataset.drill, round: +(b.dataset.round || 0) }; start('practice'); return; }
+  if (b.dataset.cstart) { hsheetClose(); A.pending = { kind: 'plan', mins: A.coachTime, first: b.dataset.cstart, grp: coachGroup().grp }; start('coach'); return; }
   if (b.dataset.bu) { hsheetClose(); A.pending = { kind: 'bu', which: b.dataset.bu }; start('practice'); return; }
   if (b.dataset.st) { hsheetClose(); A.pending = { kind: 'stest', test: b.dataset.st }; start('coach'); return; }
 });
@@ -275,7 +282,7 @@ function runPending() {
   // (V4.8: Coach me opens with the one thing he is working on, a single cue, then the coach is quiet)
   if (A.mode === 'coach' && !p) { try { const fw = focusWords(); if (fw.cue) blockCard('Tonight: ' + fw.head.replace(/^Working on: /, '').toLowerCase().replace(/^./, c => c.toUpperCase()), fw.cue); } catch (e) { } }
   if (!p) return; dbg('pending', p);
-  if (p.kind === 'plan') planBegin(p.mins); else if (p.kind === 'drill') drillStart(p.id, p.round); else if (p.kind === 'bu') buStart(p.which); else if (p.kind === 'stest' && A.mode === 'coach') { stStart(p.test); toast(TESTS[p.test].name + ': ' + TESTS[p.test].say(TESTS[p.test].steps[0]), 6000); }
+  if (p.kind === 'plan') planBegin(p.mins, p.first, p.grp); else if (p.kind === 'drill') drillStart(p.id, p.round); else if (p.kind === 'bu') buStart(p.which); else if (p.kind === 'stest' && A.mode === 'coach') { stStart(p.test); toast(TESTS[p.test].name + ': ' + TESTS[p.test].say(TESTS[p.test].steps[0]), 6000); }
 }
 $('#dbgHome').onclick = () => saveDebug($('#dbgHome'));
 function homeMsg(t, bad) { const m = $('#homeMsg'); m.textContent = t || ''; m.classList.toggle('bad', !!bad); }
@@ -554,6 +561,16 @@ function emptyAt(x, y) {
   if (!A.cloth || !A.fctx || !A.cam) return null;
   const p = A.cam.proj(x, y, A.P.R), r = A.cam.ballRad(x, y, A.P.R, A.P.R), s = Math.ceil(r) + 2, x0 = Math.round(p[0]) - s, y0 = Math.round(p[1]) - s;
   if (x0 < 0 || y0 < 0 || x0 + 2 * s > A.W || y0 + 2 * s > A.H) return null;
+  // next to a cushion: compared with the same rail either side (see railRefs in cloth.js)
+  const refs = railRefs(x, y, A.P, (a, b) => A.tk.balls().some(o => o.state !== 'hidden' && Math.hypot(o.x - a, o.y - b) < 3.5 && Math.hypot(o.x - x, o.y - y) > 1));
+  if (refs) {
+    if (!refs.length) return null;
+    const rp = refs.map(([a, b]) => { const q = A.cam.proj(a, b, A.P.R); return [q[0], q[1], A.cam.ballRad(a, b, A.P.R, A.P.R)]; });
+    const xs = [p[0], ...rp.map(q => q[0])], ys = [p[1], ...rp.map(q => q[1])], m = s + 2;
+    const bx = Math.max(0, Math.round(Math.min(...xs)) - m), by = Math.max(0, Math.round(Math.min(...ys)) - m), bw = Math.min(A.W, Math.round(Math.max(...xs)) + m) - bx, bh = Math.min(A.H, Math.round(Math.max(...ys)) + m) - by;
+    if (bw <= 0 || bh <= 0) return null;
+    return sameAs(A.fctx.getImageData(bx, by, bw, bh), p[0] - bx, p[1] - by, r, rp.map(q => [q[0] - bx, q[1] - by, q[2]]));
+  }
   return bareCloth(A.fctx.getImageData(x0, y0, 2 * s, 2 * s), p[0] - x0, p[1] - y0, r, A.cloth);
 }
 // Which way the table runs: from the outline's shape through the lens (a table is twice as long as it is wide), else the
@@ -669,7 +686,7 @@ function onShotStart() {
   if (A.stillPic) setPic(nm + '-before.jpg', A.stillPic);
   preSave(nm, sh.t0);
   if (A.strokeCheck) sh.test = { check: true };
-  if (A.drill) { A.drillReadyOf.set(sh.n, !!A.drill.ready); A.drill.ready = false; A.drill.since = null; }
+  if (A.drill) { A.drillReadyOf.set(sh.n, !!A.drill.ready || !!A.drill.inRun); A.drill.ready = false; A.drill.since = null; }
   if (A.bu && A.bu.lay && !A.bu.finished) { A.buReadyOf.set(sh.n, { ready: !!A.bu.ready, lay: A.bu.lay, id: A.bu.id, k: A.bu.stt.shot }); A.bu.ready = false; A.bu.since = null; }
   clipStart(nm, A.strokeCheck ? 4000 : 2000, 2000, sh.test || null); strokeShot(sh.n);
   dbg('shot_start', Object.assign({ n: sh.n, test: sh.test }, aroundCue(sh)));
@@ -721,7 +738,7 @@ function onShotEnd(sh) {
   try { Object.assign(A.sess.shots[A.sess.shots.length - 1], shotTempo(sh)); } catch (e) { }
   dbg('shot_end', { n: sh.n, made: row.made, scratch: sh.scratch, first: sh.firstNum });
   if (A.bu && A.buReadyOf && A.buReadyOf.has(sh.n)) { const q = A.buReadyOf.get(sh.n); setTimeout(() => buScore(sh, q), 2500); }
-  if (A.drill && A.drill.st) { const st = A.drill.st; A.drillStOf.set(sh.n, st); setTimeout(() => drillScore(sh, st), 2500); }
+  if (A.drill && A.drill.st) { const st = A.drill.st; A.drillStOf.set(sh.n, st); if (st.run && A.drillReadyOf.get(sh.n) && !A.drill.inRun) A.drill.inRun = { S: null, made: 0 }; setTimeout(() => drillScore(sh, st), 2500); }
   jpeg(960).then(b => setPic('shot' + String(sh.n).padStart(3, '0') + '-after.jpg', b)).catch(() => { });
   // (the move check, V3.7, only logs now: on Nov 2 18:04 it threw out 8 real bank shots, a cue seen end on read as a level
   // line; it had found 1 real push in all)
@@ -1144,10 +1161,13 @@ function viewXY(dx, dy) {
 }
 function drillMenu() { showCard(drillMenuHtml(false)); }
 function drillMenuHtml(home) {
-  return ('<div><b>Drills</b><p>Each ball goes on its X: touch the X on the cloth with a wet finger, set the ball on the mark, wait for Ready, and shoot. Three shots at each step, then the next. Practice rules apply: move and pick up balls as you like.</p></div><div class="dlist">' +
+  // (V4.9: the drill book, by kind of skill; each heading opens its list)
+  const btn = d => d.rounds ? '<div class="btn" style="cursor:default"><b>' + d.name + '</b><small>' + d.about + '</small><div class="row" style="margin-top:6px;flex-wrap:wrap;gap:6px">' + d.rounds.map((r, i) => '<button class="btn" data-drill="' + d.id + '" data-round="' + i + '" style="flex:1 1 30%;min-width:84px;padding:6px 4px;font-size:12px">' + DRILL.outWord(r) + '<br><small>' + d.roundWords[i] + '</small></button>').join('') + '</div></div>'
+    : '<button class="btn" data-drill="' + d.id + '"><b>' + d.name + '</b><small>' + d.about + (d.src && d.src !== 'classic' ? ' <i>(' + d.src + ')</i>' : '') + '</small></button>';
+  return ('<div><b>Drills</b><p>Each ball goes on its X: touch the X on the cloth with a wet finger, set the ball on the mark, wait for Ready, and shoot. Three shots at each step, then the next (runouts: two tries at each). Practice rules apply: move and pick up balls as you like.</p></div><div class="dlist">' +
     '<button class="btn" data-act="bu_menu"><b>BU Exam I: Fundamentals</b><small>Billiard University\'s eight fundamentals drills, laid out and scored by its rules (100 points). You can correct any shot the camera got wrong.</small></button>' +
-    DRILL.LIST.map(d => d.rounds ? '<div class="btn" style="cursor:default"><b>' + d.name + '</b><small>' + d.about + '</small><div class="row" style="margin-top:6px;flex-wrap:wrap;gap:6px">' + d.rounds.map((r, i) => '<button class="btn" data-drill="' + d.id + '" data-round="' + i + '" style="flex:1 1 30%;min-width:84px;padding:6px 4px;font-size:12px">' + DRILL.outWord(r) + '<br><small>' + d.roundWords[i] + '</small></button>').join('') + '</div></div>'
-      : '<button class="btn" data-drill="' + d.id + '"><b>' + d.name + '</b><small>' + d.about + '</small></button>').join('') + '</div><div class="row">' + (A.drill ? '<button class="btn" data-act="drill_stop">Stop the drill</button>' : '') + '<button class="btn" data-act="close">Close</button></div>');
+    DRILL.CATS.map(([c, nm]) => { const ds = DRILL.LIST.filter(d => d.cat === c); return '<details class="dcat"><summary><b>' + nm + '</b> <small>' + ds.length + ' drills</small></summary>' + ds.map(btn).join('') + '</details>'; }).join('') +
+    '</div><div class="row">' + (A.drill ? '<button class="btn" data-act="drill_stop">Stop the drill</button>' : '') + '<button class="btn" data-act="close">Close</button></div>');
 }
 function drillStart(id, round) {
   if (A.bu) buStop(true); if (A.stest) stStop();
@@ -1159,7 +1179,9 @@ function drillStart(id, round) {
 function drillStop() { if (A.drill) dbg('drill_stop', { id: A.drill.id }); A.drill = null; $('#drillTag').hidden = true; hideCard(); }
 function drillSetup() {
   const D = A.drill, dd = DRILL.byId(D.id); D.st = DRILL.setup(D.id, D.level, A.P, viewXY, D.round); const ts = (A.sess.drillTries || []).filter(t => t.id === D.id);
-  D.base = dd.name + (dd.rounds ? ' (' + dd.roundWords[D.round] + ')' : '') + ' · ' + D.st.word + ' · shot ' + ((D.n || 0) + 1) + ' of ' + DRILL.PER + ' · step ' + (D.level + 1) + ' of ' + dd.levels.length + (ts.length ? ' · made ' + ts.filter(t => t.made).length + ' of ' + ts.length : '');
+  const per = D.st.run ? DRILL.RUN_PER : DRILL.PER, what = D.st.run ? 'try ' : 'shot ';
+  // (V4.9, owner Dec 28 04:16: in Coach me the coach takes over and he does not know what is next: no step count there)
+  D.base = dd.name + (dd.rounds ? ' (' + dd.roundWords[D.round] + ')' : '') + ' · ' + D.st.word + ' · ' + what + ((D.n || 0) + 1) + ' of ' + per + (A.plan ? '' : ' · step ' + (D.level + 1) + ' of ' + dd.levels.length) + (ts.length ? (D.st.run ? ' · cleared ' : ' · made ') + ts.filter(t => t.made).length + ' of ' + ts.length : '');
   D.ready = false; D.since = null; $('#drillTag').hidden = false; drillTag();
 }
 // Ready to shoot (owner, Nov 3: moving a ball onto its ring was taken for a shot): both balls on their rings and still for
@@ -1169,12 +1191,13 @@ function drillSetup() {
 const READY_S = 1.5;
 function drillTag() {
   const D = A.drill; if (!D || !D.base) return; const left = D.since != null ? READY_S - (performance.now() - D.since) / 1000 : null;
-  $('#drillTag').innerHTML = '<b>' + (D.ready ? 'Ready: shoot' : left != null ? 'Ready in ' + Math.max(1, Math.ceil(left * 3 / READY_S)) : 'Set the balls on their X') + '</b><br>' + D.base;
+  const setWord = D.st && D.st.free ? 'Spread or break the balls, cue ball anywhere' : D.st && D.st.gen && !D.st.C && D.st.run ? 'Set the balls on their X, cue ball anywhere' : 'Set the balls on their X';
+  $('#drillTag').innerHTML = '<b>' + (D.inRun ? 'Keep going: ' + D.inRun.made + ' in' : D.ready ? 'Ready: shoot' : left != null ? 'Ready in ' + Math.max(1, Math.ceil(left * 3 / READY_S)) : setWord) + '</b><br>' + D.base;
 }
 // a hand at a ball while counting down: round each spot, 3.5 in out, something that is not cloth and not a ball
 function handAtSpots(st) {
   const balls = A.tk.balls().filter(b => b.state !== 'hidden');
-  for (const p of [st.O, st.C]) { if (!p) continue; let n = 0;
+  for (const p of drillPts(st) || []) { if (!p) continue; let n = 0;
     for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, x = p[0] + 3.5 * Math.cos(a), y = p[1] + 3.5 * Math.sin(a);
       const m = A.P.R + 3; // (the check looks at a ball's width round the point: kept off the cushions, which are not cloth)
       if (x < m || y < m || x > A.P.L - m || y > A.P.W - m || balls.some(b => Math.hypot(b.x - x, b.y - y) < 2.5)) continue;
@@ -1189,8 +1212,13 @@ function drillReadyLook() {
   // cue over the balls at the address, dropped it, and real shots counted as setting up); only balls put down by hand
   // (the tracker's "hands") take it back
   if (D.ready) { if (A.tk.S.phase === 'hands') { D.ready = false; D.since = null; dbg('drill_unready', { why: 'hands' }); } drillTag(); return; }
-  const st = D.st, near = b => [st.O, st.C].some(p => p && Math.hypot(b.x - p[0], b.y - p[1]) < 10); // (only the drill's balls)
-  const on = A.tk.S.phase === 'still' && !A.tk.balls().some(b => near(b) && (b.state === 'moving' || b.state === 'pending')) && drillTaken(st.O, false) && drillTaken(st.C, true) && !(D.since != null && handAtSpots(st));
+  // (V4.9: a run keeps going from shot to shot once it has started; its balls are off their marks)
+  if (D.inRun) { drillTag(); return; }
+  const st = D.st, pts = drillPts(st), near = b => !pts || pts.some(p => p && Math.hypot(b.x - p[0], b.y - p[1]) < 10); // (only the drill's balls)
+  const placed = st.gen ? (st.free ? A.tk.balls().some(b => b.state !== 'hidden' && b.num === 0) && A.tk.balls().some(b => b.state !== 'hidden' && b.num !== 0)
+      : st.marks.every(m => drillTaken(m.p, m.cue)) && (st.C || A.tk.balls().some(b => b.state !== 'hidden' && b.num === 0 && !st.marks.some(m => Math.hypot(b.x - m.p[0], b.y - m.p[1]) < MARK_TOL))))
+    : drillTaken(st.O, false) && drillTaken(st.C, true);
+  const on = A.tk.S.phase === 'still' && !A.tk.balls().some(b => near(b) && (b.state === 'moving' || b.state === 'pending')) && placed && !(D.since != null && handAtSpots(st));
   if (!on) { D.since = null; D.ready = false; }
   else { if (D.since == null) D.since = performance.now(); if (!D.ready && performance.now() - D.since >= READY_S * 1000) { D.ready = true; dbg('drill_ready', { id: D.id, level: D.level }); } }
   drillTag();
@@ -1206,18 +1234,19 @@ function drillLate(n, late) {
   const D = A.drill, st = A.drillStOf && A.drillStOf.get(n); let sh = A.tk && A.tk.S.shots.find(s => s.n === n); if (!D || !sh || !st) return;
   // a ball called in late whose last place was the drill's spot is the drill's ball, whatever the tracker called it (V3.22,
   // Nov 16 18:11 shot 32: a stale track sat on the spot and the late call went to another name; scored a miss)
-  if (late && late.at && Math.hypot(late.at[0] - st.O[0], late.at[1] - st.O[1]) < 3.5) { const ob = drillOb(sh, st); if (ob && !sh.made.some(m => m.key === ob.key)) sh = Object.assign({}, sh, { made: sh.made.concat([{ key: ob.key, num: ob.num, pocket: st.pocket, late: true }]) }); }
+  if (st.run) return; // (a runout's shot is scored 2.5 s after it ends, which covers a late call)
+  if (late && late.at && st.O && Math.hypot(late.at[0] - st.O[0], late.at[1] - st.O[1]) < 3.5) { const ob = drillOb(sh, st); if (ob && !sh.made.some(m => m.key === ob.key)) sh = Object.assign({}, sh, { made: sh.made.concat([{ key: ob.key, num: ob.num, pocket: st.pocket, late: true }]) }); }
   const row = A.sess.shots.find(x => x.n === n), t = A.sess.drillTries.find(x => x.n === n);
   if (t) { if (t.made || DRILL.byId(st.id).kind === 'stop') return; const r = DRILL.score(st, sh, A.P); if (r.made) { Object.assign(t, { made: true, pocketed: true }); if (row) row.drill = t; dbg('drill_late', { n }); drillTag(); fx('ok'); toast('Shot ' + n + ': made after all'); } return; }
   if (row && row.untouched && D.st === st) { delete row.notShot; delete row.untouched; dbg('drill_late', { n, untouched: true }); drillScore(sh, st); }
 }
 // The drill's object ball in a shot: the ball resting nearest its spot when the shot started (within 8 in)
-function drillOb(sh, st) { const at = b => [b.rx != null ? b.rx : b.x, b.ry != null ? b.ry : b.y]; return (sh.before || []).filter(b => b.num !== 0 && b.key !== sh.cueKey).map(b => ({ b, d: Math.hypot(at(b)[0] - st.O[0], at(b)[1] - st.O[1]) })).filter(x => x.d <= 8).sort((a, b) => a.d - b.d).map(x => x.b)[0] || null; }
+function drillOb(sh, st) { if (!st.O) return null; const at = b => [b.rx != null ? b.rx : b.x, b.ry != null ? b.ry : b.y]; return (sh.before || []).filter(b => b.num !== 0 && b.key !== sh.cueKey).map(b => ({ b, d: Math.hypot(at(b)[0] - st.O[0], at(b)[1] - st.O[1]) })).filter(x => x.d <= 8).sort((a, b) => a.d - b.d).map(x => x.b)[0] || null; }
 // Scored as soon as the object ball is known (owner, Nov 3: the drill is about the object ball; he stops the cue ball and
 // sets up the next one): called in, made; rolled and resting for 0.7 s away from the pockets, missed. The stop shot waits
 // for the cue ball (that is what it tests); a ball never touched waits for the shot's end.
 function drillEarly() {
-  const D = A.drill, tk = A.tk, sh = tk.S.shot; if (!D || !D.st || !sh || D.id === 'stop' || !A.drillReadyOf.get(sh.n) || D.early === sh.n) return;
+  const D = A.drill, tk = A.tk, sh = tk.S.shot; if (!D || !D.st || !sh || !DRILL.early(D.st) || !A.drillReadyOf.get(sh.n) || D.early === sh.n) return;
   const st = D.st, ob = drillOb(sh, st); if (!ob) return;
   const tr = tk.S.tracks.find(x => x.key === ob.key), still = tr && tr.state === 'rest' && tr.restSince != null && tk.S.t - tr.restSince >= 0.7 && Math.hypot(tr.x - (ob.rx != null ? ob.rx : ob.x), tr.y - (ob.ry != null ? ob.ry : ob.y)) > 2;
   const bag = still && onBag(st.pocket, tr.x, tr.y), inn = sh.made.some(m => m.key === ob.key) || bag;
@@ -1226,35 +1255,66 @@ function drillEarly() {
   D.early = sh.n; dbg('drill_early', { n: sh.n, made: inn, bag: bag || undefined });
   drillScore({ n: sh.n, cueKey: sh.cueKey, before: sh.before, made: sh.made.concat(bag ? [{ key: ob.key, num: ob.num, pocket: st.pocket, bag: true }] : []), scratch: false, after: [] }, st, true);
 }
+// the drill's marks (null: a drill with no marks, the whole table is its)
+function drillPts(st) { return st.gen ? (st.free ? null : st.marks.map(m => m.p)) : [st.O, st.C].filter(Boolean); }
+// a book drill's result in words
+function drillWords(st, r) {
+  if (r.made) return st.kind === 'safe' ? 'Good safety' : st.kind === 'kick' && !st.pot ? 'Good hit' : st.kind === 'z' ? 'On the spot' : 'Made';
+  if (st.kind === 'z') return 'Missed the spot';
+  if (st.contact && r.contact === false) return 'Hit the wrong ball first';
+  if (st.kind === 'safe') return r.stopped === false ? 'The cue ball missed its spot' : r.objectOk === false ? 'The object ball missed its spot' : 'Not a safety';
+  return r.pocketed && r.stopped === false ? 'In, but the cue ball missed its spot' : 'Missed';
+}
+// V4.9: one shot of a runout drill: it goes on while something of the drill's goes in; a miss, a scratch or (rotation) the
+// wrong ball first ends the try. One try is one row in the drill's results: cleared or not, and how many went in.
+function runScore(sh, st) {
+  const D = A.drill; if (!D || D.st !== st) return; if (A.sess.drillTries.some(x => x.n === sh.n)) return;
+  const q = DRILL.runStep(st, Object.assign({}, sh, { first: sh.firstNum }), D.inRun ? D.inRun.S : null);
+  dbg('drill_run', { n: sh.n, made: q.S.made, of: q.S.total, over: q.over, foul: q.foul || undefined });
+  if (!q.over) { D.inRun = { S: q.S, made: q.S.made }; fx('ok'); drillTag(); return; }
+  D.inRun = null; const t = { id: D.id, level: D.level, value: st.value, made: q.cleared, run: q.S.made, of: q.S.total, n: sh.n }; A.sess.drillTries.push(t);
+  const row = A.sess.shots.find(x => x.n === sh.n); if (row) row.drill = t;
+  dbg('drill', t); try { famDrill(D.id, q.cleared); } catch (e) { } fx(q.cleared ? 'ok' : 'no');
+  drillOn(q.cleared ? 'Cleared: all ' + q.S.made : q.S.made + ' in a row' + (q.foul ? ' (wrong ball first or a scratch)' : ''));
+}
 function drillScore(sh, st, early) {
   const D = A.drill; if (!D || D.st !== st) return; // (the drill was changed meanwhile)
   if (!early && A.sess.drillTries.some(x => x.n === sh.n)) return; // (scored already, as soon as the object ball was known)
-  const r0 = A.sess.shots.find(x => x.n === sh.n); if (r0 && r0.notShot) return; // (not a shot: setting up)
+  const r0 = A.sess.shots.find(x => x.n === sh.n); if (r0 && r0.notShot) { if (st.run && D.inRun && !D.inRun.S) D.inRun = null; return; } // (not a shot: setting up)
+  if (st.run) return runScore(sh, st);
+  const potKind = !st.gen || st.kind === 'pot' || st.pot;
   // the object ball never touched and nothing in: the cue ball moved by hand after Ready, not a try
   if (!early) { const ob = drillOb(sh, st), af = ob && (sh.after || []).find(b => b.key === ob.key);
-    if (ob && af && !sh.made.length && Math.hypot(af.x - (ob.rx != null ? ob.rx : ob.x), af.y - (ob.ry != null ? ob.ry : ob.y)) < 1) { dbg('drill_untouched', { n: sh.n }); if (r0) { r0.notShot = 'setup'; r0.untouched = true; } return; }
+    if (ob && af && !sh.made.length && Math.hypot(af.x - (ob.rx != null ? ob.rx : ob.x), af.y - (ob.ry != null ? ob.ry : ob.y)) < 1 && (potKind || st.kind !== 'z')) { if (potKind || !st.contact) { dbg('drill_untouched', { n: sh.n }); if (r0) { r0.notShot = 'setup'; r0.untouched = true; } return; } }
     // the object ball lost on its way to the pocket and not seen again: in (Nov 8 10:48, 20: the 8 dropped, lost an inch
     // from its spot, never called; the next ball was set on its spot before the cloth there was looked at)
-    if (ob && (!af || af.state === 'hidden') && !sh.made.some(m => m.key === ob.key) && DRILL.byId(st.id).kind !== 'stop') { const p0 = [ob.rx != null ? ob.rx : ob.x, ob.ry != null ? ob.ry : ob.y];
+    if (potKind && ob && (!af || af.state === 'hidden') && !sh.made.some(m => m.key === ob.key) && DRILL.byId(st.id).kind !== 'stop') { const p0 = [ob.rx != null ? ob.rx : ob.x, ob.ry != null ? ob.ry : ob.y];
       if (af && Math.hypot(af.x - p0[0], af.y - p0[1]) > 0.5) { const a1 = Math.atan2(af.y - p0[1], af.x - p0[0]), a2 = Math.atan2(st.Pk[1] - p0[1], st.Pk[0] - p0[0]);
         if (Math.abs(((a1 - a2) / Math.PI * 180 + 540) % 360 - 180) < 30) { sh = Object.assign({}, sh, { made: sh.made.concat([{ key: ob.key, num: ob.num, pocket: st.pocket, vanished: true }]) }); dbg('drill_vanished', { n: sh.n }); } } } }
   // (at the shot's end too: the object ball resting in its pocket's bowl, in view, is in)
   if (!early) { const ob = drillOb(sh, st), af = ob && (sh.after || []).find(b => b.key === ob.key); if (af && !sh.made.some(m => m.key === ob.key) && onBag(st.pocket, af.x, af.y)) { sh = Object.assign({}, sh, { made: sh.made.concat([{ key: ob.key, num: ob.num, pocket: st.pocket, bag: true }]) }); dbg('drill_bag', { n: sh.n }); } }
   const r = DRILL.score(st, sh, A.P);
-  if (!r.scored) { fx('unk'); toast('Not a drill shot: the object ball was not on its spot.'); return; }
+  if (!r.scored) { if (st.kind === 'z') return; fx('unk'); toast('Not a drill shot: the object ball was not on its spot.'); return; }
   const t = Object.assign({ id: D.id, level: D.level, value: st.value, made: r.made, pocketed: r.pocketed, stopped: r.stopped, cut: r.cut, n: sh.n }, st.round != null ? { round: st.round, dist: st.dist } : {}); A.sess.drillTries.push(t);
   const row = A.sess.shots.find(x => x.n === sh.n); if (row) row.drill = t; // (scored early: the row gets it at the shot's end)
   // three at each step, in order, made or missed (owner, Nov 3: progressive kept him from getting on; it may come back
   // as a choice); after the last step the drill is done
   // (V3.22: the cut as the balls were really set, when it is off what the step asked)
-  dbg('drill', t); try { famDrill(D.id, r.made); } catch (e) { } fx(r.made ? 'ok' : 'no'); const res = (r.made ? 'Made' : r.pocketed && r.stopped === false ? 'In, but the cue ball did not stop' : 'Missed') + (r.cut != null && DRILL.byId(D.id).kind !== 'bank' && DRILL.byId(D.id).kind !== 'stop' && Math.abs(r.cut - st.value) >= 3 ? ' (' + r.cut + '° as set)' : '');
-  D.n = (D.n || 0) + 1; if (D.n >= DRILL.PER) { D.n = 0; D.level++; }
+  dbg('drill', t); try { famDrill(D.id, r.made); } catch (e) { } fx(r.made ? 'ok' : 'no'); const res = (st.gen ? drillWords(st, r) : r.made ? 'Made' : r.pocketed && r.stopped === false ? 'In, but the cue ball did not stop' : 'Missed') + (r.cut != null && DRILL.byId(D.id).kind !== 'bank' && DRILL.byId(D.id).kind !== 'stop' && Math.abs(r.cut - st.value) >= 3 ? ' (' + r.cut + '° as set)' : '');
+  drillOn(res);
+}
+// after a scored try: the next shot, the next step, the next round (the cut ladder), or the end
+function drillOn(res) {
+  const D = A.drill; if (!D) return; const per = D.st && D.st.run ? DRILL.RUN_PER : DRILL.PER;
+  D.n = (D.n || 0) + 1; if (D.n >= per) { D.n = 0; D.level++; }
   // (the cut ladder: after its last step, the next round, a diamond further out)
   const dd = DRILL.byId(D.id); if (dd.rounds && D.level >= dd.levels.length && D.round < dd.rounds.length - 1) {
     const ts = A.sess.drillTries.filter(x => x.id === D.id && x.round === D.round && x.n > (D.from || 0)); D.round++; D.level = 0; drillSetup();
     toast(res + ' · ' + DRILL.outWord(dd.rounds[D.round - 1]) + ' done: made ' + ts.filter(x => x.made).length + ' of ' + ts.length + ' · next: ' + D.st.word + ' (' + dd.roundWords[D.round] + ')', 6000); return; }
+  // (in a Coach me plan the block runs on at the top step until the coach moves on)
+  if (D.level >= DRILL.byId(D.id).levels.length && A.plan) { D.level = DRILL.byId(D.id).levels.length - 1; drillSetup(); toast(res + ' · again: ' + D.st.word, 4000); return; }
   if (D.level >= DRILL.byId(D.id).levels.length) { const ts = A.sess.drillTries.filter(x => x.id === D.id && x.n > (D.from || 0)); toast(res + ' · ' + DRILL.byId(D.id).name + ' done: made ' + ts.filter(x => x.made).length + ' of ' + ts.length + '.', 7000); drillStop(); return; }
-  drillSetup(); toast(res + ' · next: ' + D.st.word + ' (' + (D.n + 1) + ' of ' + DRILL.PER + ')', 4000);
+  drillSetup(); toast(res + ' · next: ' + D.st.word + ' (' + (D.n + 1) + ' of ' + per + ')', 4000);
 }
 // the setup on the live view: rings where the balls go (green when a ball is on it), the cue ball's aim to where it
 // meets the ball, the ball's line to the pocket (off the near cushion for the bank), the pocket ringed
@@ -1281,6 +1341,7 @@ function drawDrill(c, S2) {
   // (owner, Nov 3: the marks as light as can be seen; where a ball goes shown by two faint lines in from the long rail and
   // the short rail, crossing at its spot; the spots and the ghost ball as dashed ball outlines, green once a ball is on)
   const D = A.drill; if (!D || !D.st || !A.cam) return; const st = D.st, P = A.P, flat = (x, y) => S2(A.cam.proj(x, y, 0));
+  if (st.gen) return drawBook(c, S2, st);
   const seg = (a, b) => { const p = flat(a[0], a[1]), q = flat(b[0], b[1]); c.beginPath(); c.moveTo(p[0], p[1]); c.lineTo(q[0], q[1]); c.stroke(); };
   const ring = (p, r, z) => { c.beginPath(); for (let i = 0; i <= 36; i++) { const a = i / 36 * Math.PI * 2, s = S2(A.cam.proj(p[0] + r * Math.cos(a), p[1] + r * Math.sin(a), z || 0)); i ? c.lineTo(s[0], s[1]) : c.moveTo(s[0], s[1]); } c.stroke(); };
   c.save(); c.lineWidth = 1;
@@ -1291,6 +1352,28 @@ function drawDrill(c, S2) {
   // the spots: an X each (the cue ball's labelled), the ghost ball a faint outline, the pocket ringed
   for (const [p, isCue] of [[st.O, false], [st.C, true]]) { if (p) drawX(c, S2, p, drillTaken(p, isCue), isCue ? 'cue' : null); }
   c.setLineDash([3, 3]); c.lineWidth = 1; c.strokeStyle = 'rgba(244,241,232,.25)'; ring(st.G, P.R, P.R); c.strokeStyle = 'rgba(255,184,77,.45)'; ring(st.Pk, P.pockets[st.pocket].r + 1);
+  c.restore();
+}
+
+// V4.9: a book drill on the live view: every ball's X (labelled: the cue ball, the next ball, the ball in the way, the
+// numbers of a rotation), the faint lines of the shot, the pocket ringed, and where the cue ball (green) or the object ball
+// (orange) has to finish, drawn on the cloth. A runout once started, and a drill with no marks, show nothing.
+function drawBook(c, S2, st) {
+  const D = A.drill, P = A.P; if (D.inRun || st.free) return;
+  const ring = (p, r, z) => { c.beginPath(); for (let i = 0; i <= 36; i++) { const a = i / 36 * Math.PI * 2, s = S2(A.cam.proj(p[0] + r * Math.cos(a), p[1] + r * Math.sin(a), z || 0)); i ? c.lineTo(s[0], s[1]) : c.moveTo(s[0], s[1]); } c.stroke(); };
+  const box = b => { c.beginPath(); [[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]], [b[0], b[1]]].forEach((q, i) => { const s = S2(A.cam.proj(q[0], q[1], 0)); i ? c.lineTo(s[0], s[1]) : c.moveTo(s[0], s[1]); }); c.stroke(); };
+  const zoneDraw = (z, col) => { if (!z || z.ob != null) return; c.setLineDash([5, 4]); c.lineWidth = 1.4; c.strokeStyle = col; if (z.box) box(z.box); else ring(z.c, z.r); };
+  c.save(); c.lineWidth = 1; c.setLineDash([4, 6]); c.strokeStyle = 'rgba(244,241,232,.25)';
+  const hitB = st.obs && st.obs[st.hit];
+  if (st.C && st.G) drillLine(c, S2, st.C, st.G);
+  if (hitB && st.O && hitB !== st.O) drillLine(c, S2, hitB, st.O); // (a combination or a carom: on to the target)
+  if (st.O && st.Pk) { if (st.aimAt === st.Pk) drillLine(c, S2, st.O, st.Pk); else { const yx = Math.abs(st.aimAt[0] - st.Pk[0]) > 0.5 ? 'x' : 'y';
+      if (yx === 'y') { const yc = st.aimAt[1] < 0 ? P.R : P.W - P.R, t = (yc - st.O[1]) / (st.aimAt[1] - st.O[1]), hit = [st.O[0] + t * (st.aimAt[0] - st.O[0]), yc]; drillLine(c, S2, st.O, hit); drillLine(c, S2, hit, st.Pk); }
+      else { const xc = st.aimAt[0] < 0 ? P.R : P.L - P.R, t = (xc - st.O[0]) / (st.aimAt[0] - st.O[0]), hit = [xc, st.O[1] + t * (st.aimAt[1] - st.O[1])]; drillLine(c, S2, st.O, hit); drillLine(c, S2, hit, st.Pk); } } }
+  for (const m of st.marks) drawX(c, S2, m.p, drillTaken(m.p, m.cue), m.lab);
+  zoneDraw(st.zone, 'rgba(61,220,132,.7)'); zoneDraw(st.oz, 'rgba(255,184,77,.7)');
+  c.setLineDash([3, 3]); c.lineWidth = 1; if (st.G) { c.strokeStyle = 'rgba(244,241,232,.25)'; ring(st.G, P.R, P.R); }
+  if (st.Pk) { c.strokeStyle = 'rgba(255,184,77,.45)'; ring(st.Pk, P.pockets[st.pocket].r + 1); }
   c.restore();
 }
 
@@ -2396,11 +2479,11 @@ function famState(F, k) {
     else if (was !== 'push' && r15 >= 0.65) { e.st = 'push'; e.pushAt = Date.now(); e.pushQ = e.q || 0; e.by = 'game'; }
     else if (was === 'new' && r15 < 0.5) e.st = 'build'; }
   if (e.st === 'build') { const dd = d.filter(x => e.rbQ == null || (x[3] || 0) >= e.rbQ); if (dd.length >= 6 && famRate(dd, 9) >= 0.67) { e.st = 'push'; e.pushAt = Date.now(); e.pushQ = e.q || 0; e.by = 'drill'; } }
-  if (e.st !== was) dbg('fam_state', { k, from: was, to: e.st, by: e.by || null, n: g.length, r15: famRate(g, 15) });
+  if (e.st !== was) dbg('fam_state', { fam: k, from: was, to: e.st, by: e.by || null, n: g.length, r15: famRate(g, 15) });
   // the split: a broad family he is steady in opens up by cut; back to broad when the split ones drop
   const b = k.split('-')[0];
-  if (k === b && ['stun', 'draw', 'follow'].includes(b) && !F.split.includes(b) && g.length >= 25 && famRate(g, 20) >= 0.7) { F.split.push(b); dbg('fam_split', { k: b }); }
-  if (k !== b && F.split.includes(b)) { const all = Object.keys(F.f).filter(x => x.startsWith(b + '-')).flatMap(x => F.f[x].r || []).sort((x, y) => x[0] - y[0]); if (all.length >= 20 && famRate(all, 20) < 0.5) { F.split = F.split.filter(x => x !== b); dbg('fam_unsplit', { k: b }); } }
+  if (k === b && ['stun', 'draw', 'follow'].includes(b) && !F.split.includes(b) && g.length >= 25 && famRate(g, 20) >= 0.7) { F.split.push(b); dbg('fam_split', { fam: b }); }
+  if (k !== b && F.split.includes(b)) { const all = Object.keys(F.f).filter(x => x.startsWith(b + '-')).flatMap(x => F.f[x].r || []).sort((x, y) => x[0] - y[0]); if (all.length >= 20 && famRate(all, 20) < 0.5) { F.split = F.split.filter(x => x !== b); dbg('fam_unsplit', { fam: b }); } }
 }
 function famAdd(k, made, shape, src) {
   if (!k) return; const F = famGet(), e = F.f[k] || (F.f[k] = { r: [], d: [], st: 'new' }); e.q = (e.q || 0) + 1; const row = [Date.now(), made ? 1 : 0, shape ? 1 : 0, e.q];
@@ -2410,8 +2493,10 @@ function famAdd(k, made, shape, src) {
   famState(F, k); famPut(F);
 }
 function famDrill(id, made) {
-  const F = famGet(), ks = id === 'stop' ? Object.keys(F.f).filter(k => k.split('-')[0] === 'stun') : id === 'bank' ? ['bank'] : Object.keys(F.f).filter(k => F.f[k].st === 'build' && !/bank|safety/.test(k));
-  for (const k of ks.length ? ks : id === 'stop' ? ['stun'] : []) { const e = F.f[k] || (F.f[k] = { r: [], d: [], st: 'new' }); e.q = (e.q || 0) + 1; e.d.push([Date.now(), made ? 1 : 0, 0, e.q]); if (e.d.length > 60) e.d = e.d.slice(-60); famState(F, k); }
+  // (V4.9: by what the drill trains: stun, draw or follow shots, banks and kicks, safeties; the others count toward every
+  // family being built)
+  const F = famGet(), fam = (DRILL.byId(id) || {}).fam, sp = ['stun', 'draw', 'follow'].includes(fam), ks = sp ? Object.keys(F.f).filter(k => k.split('-')[0] === fam) : fam === 'bank' || fam === 'safety' ? [fam] : Object.keys(F.f).filter(k => F.f[k].st === 'build' && !/bank|safety/.test(k));
+  for (const k of ks.length ? ks : sp ? [fam] : []) { const e = F.f[k] || (F.f[k] = { r: [], d: [], st: 'new' }); e.q = (e.q || 0) + 1; e.d.push([Date.now(), made ? 1 : 0, 0, e.q]); if (e.d.length > 60) e.d = e.d.slice(-60); famState(F, k); }
   famPut(F);
 }
 function famOpts() { const F = famGet(), w = {}; for (const k in F.f) if (F.f[k].st === 'build') w[k] = 0.92; return { w, split: F.split.slice() }; }
@@ -2467,33 +2552,66 @@ function blockCard(head, text) { const el = $('#tipLine'); if (!el) return; el.i
 const DRLV_KEY = KEY + '.drlv';
 function drlv() { try { return JSON.parse(localStorage.getItem(DRLV_KEY) || '{}') || {}; } catch (e) { return {}; } }
 function drlvSet(id, v) { const d = drlv(); d[id] = v; try { localStorage.setItem(DRLV_KEY, JSON.stringify(d)); } catch (e) { } }
-function planDrills() {
+// V4.9: drills in groups that train the same thing (groupOf). The coach picks tonight's group (coachGroup): what the focus
+// is on, else the family being built that is furthest behind, else the group not worked on for longest. Coach me offers four
+// of its drills to start with (the ones not played for longest); after that the coach mixes the group's other drills with
+// one from each other group it wants, racks in between.
+const GROUP_WORD = { pot: 'potting', stun: 'stun and stop shots', draw: 'draw', follow: 'follow', speed: 'speed control', bank: 'banks and kicks', safety: 'safeties', pos: 'position', run: 'runouts' };
+const groupOf = d => ['stun', 'draw', 'follow', 'speed', 'bank', 'safety'].includes(d.fam) ? d.fam : d.cat;
+const GROUP_NEAR = { stun: 'cb', draw: 'cb', follow: 'cb', speed: 'cb', bank: 'bk', safety: 'safe', pot: 'pot', pos: 'run', run: 'pos' };
+const DLAST_KEY = KEY + '.dlast';
+function dlast() { try { return JSON.parse(localStorage.getItem(DLAST_KEY) || '{}') || {}; } catch (e) { return {}; } }
+function dlastSet(k) { const d = dlast(); d[k] = Date.now(); try { localStorage.setItem(DLAST_KEY, JSON.stringify(d)); } catch (e) { } }
+function coachGroup() {
+  let fw = null; try { fw = focusWords(); } catch (e) { }
+  if (fw && fw.grp) return { grp: fw.grp, why: fw.head + '.' };
+  const F = famGet(), bld = Object.keys(F.f).filter(k => F.f[k].st === 'build').sort((a, b) => (famRate(F.f[a].r, 15) || 0) - (famRate(F.f[b].r, 15) || 0));
+  if (bld.length) { const b = bld[0].split('-')[0], g = ['stun', 'draw', 'follow', 'bank', 'safety'].includes(b) ? b : 'pot'; return { grp: g, why: 'Your ' + famWord(bld[0]) + ' are the ones letting you down most.' }; }
+  const L = dlast(), gs = ['pot', 'stun', 'pos', 'draw', 'bank', 'run', 'follow', 'speed', 'safety'], g = gs.slice().sort((a, b) => (L['g:' + a] || 0) - (L['g:' + b] || 0))[0];
+  return { grp: g, why: 'Nothing stands out in your game yet, so the coach rotates through every skill.' };
+}
+// the drills of a group, not played for longest first; filled from the near category when the group is small
+function groupDrills(g) { const L = dlast(), by = (a, b) => (L[a.id] || 0) - (L[b.id] || 0);
+  const own = DRILL.LIST.filter(d => groupOf(d) === g).sort(by), near = DRILL.LIST.filter(d => d.cat === GROUP_NEAR[g] && !own.includes(d)).sort(by); return own.concat(near); }
+const startChoices = g => groupDrills(g.grp).slice(0, 4);
+function planDrills(first, grp) {
   // the drills for the families being built, furthest behind first; then the ones that keep every family sharp
   const F = famGet(), want = Object.keys(F.f).filter(k => F.f[k].st === 'build').sort((a, b) => (famRate(F.f[a].r, 15) || 0) - (famRate(F.f[b].r, 15) || 0)).map(k => FAM_DRILL[k.split('-')[0]] || 'cut');
-  let fd = null; try { fd = focusWords().drill; } catch (e) { } // (V4.8: the drill for what he is working on comes first)
-  return [...new Set((fd ? [fd] : []).concat(want, ['cut', 'stop', 'thin', 'bank']))];
+  if (!grp) { let fd = null; try { fd = focusWords().drill; } catch (e) { } // (V4.8: the drill for what he is working on comes first)
+    return [...new Set((fd ? [fd] : []).concat(want, ['cut', 'stop', 'thin', 'bank']))]; }
+  // V4.9: his first pick, then the rest of tonight's group mixed with one drill from each other group the coach wants
+  const same = groupDrills(grp).filter(d => d.id !== first).slice(0, 5).map(d => d.id), other = [];
+  for (const g of [...new Set(want.map(id => groupOf(DRILL.byId(id))).concat(['pot', 'pos', 'stun', 'run']))]) if (g !== grp) { const d = groupDrills(g)[0]; if (d) other.push(d.id); }
+  const out = first ? [first] : []; for (let i = 0; i < Math.max(same.length, other.length); i++) { if (other[i]) out.push(other[i]); if (same[i]) out.push(same[i]); }
+  return [...new Set(out)];
 }
-function planBegin(mins) {
+function planBegin(mins, first, grp) {
   if (!A.tk) return; let last = 0; try { last = Math.max(0, ...REVIEW.history().map(x => x.t0 || 0).filter(t => t < A.sess.t0)); } catch (e) { }
   const cold = !last || Date.now() - last > 12 * 3600e3;
-  A.plan = { mins, t0: Date.now(), queue: [], done: [], drills: planDrills(), di: 0, said: false };
-  if (cold) A.plan.queue.push({ kind: 'drill', id: 'cut', round: 0, shots: 6, warm: true });
-  dbg('plan_begin', { mins, cold, drills: A.plan.drills }); planNext();
+  A.plan = { mins, t0: Date.now(), queue: [], done: [], drills: planDrills(first, grp), di: 0, said: false, grp: grp || null };
+  if (grp) dlastSet('g:' + grp);
+  // (a cold start: the first drill at its easiest step; without a pick, the cut ladder close in)
+  if (cold) A.plan.queue.push(first ? { kind: 'drill', id: first, level: 0, round: 0, shots: blockShots(first) === 3 ? 2 : 6, warm: true } : { kind: 'drill', id: 'cut', round: 0, shots: 6, warm: true });
+  else if (first) { A.plan.queue.push({ kind: 'drill', id: first, shots: blockShots(first) }); A.plan.di = 1; }
+  if (cold && first) A.plan.di = 1;
+  dbg('plan_begin', { mins, cold, first: first || null, grp: grp || null, drills: A.plan.drills }); planNext();
 }
+const RUNK_APP = { run: 1, rot: 1, free: 1, freerot: 1 };
+const blockShots = id => { const d = DRILL.byId(id); return d && d.kind in RUNK_APP ? 3 : 9; };
 function planFill() { const P = A.plan; if (P.queue.length) return; const last = P.done[P.done.length - 1];
   if (last && last.kind === 'drill') P.queue.push({ kind: 'racks', min: 12 });
-  else { const id = P.back && P.back.length ? P.back.shift() : P.drills[P.di++ % P.drills.length]; P.queue.push({ kind: 'drill', id, shots: 9 }); } }
+  else { const id = P.back && P.back.length ? P.back.shift() : P.drills[P.di++ % P.drills.length]; P.queue.push({ kind: 'drill', id, shots: blockShots(id) }); } }
 function planNext() {
   const P = A.plan; if (!P) return; if (P.cur) P.done.push(Object.assign({ end: Date.now() }, P.cur)); planFill(); const b = P.cur = P.queue.shift(); b.t0 = Date.now(); b.tries0 = (A.sess.drillTries || []).length;
   if (b.kind === 'drill') { const dd = DRILL.byId(b.id), lv = drlv()[b.id] || 0; const round = dd.rounds ? (b.round != null ? b.round : Math.min(dd.rounds.length - 1, lv)) : 0;
     drillStart(b.id, round); if (!dd.rounds && A.drill) { A.drill.level = Math.min(Math.max(0, dd.levels.length - 3), b.level != null ? b.level : lv); drillSetup(); }
-    A.sess.mode = 'coach'; b.label = (b.warm ? 'Warm-up: ' : '') + dd.name + ', ' + b.shots + ' shots';
+    A.sess.mode = 'coach'; b.label = (b.warm ? 'Warm-up: ' : '') + dd.name + ', ' + b.shots + (dd.kind in RUNK_APP ? ' tries' : ' shots'); try { dlastSet(b.id); } catch (e) { }
     const prevD = P.done[P.done.length - 1], prevT = prevD && prevD.kind === 'drill' ? (A.sess.drillTries || []).slice(prevD.tries0).filter(t => t.id === prevD.id) : null;
     let fc = ''; if (!P.done.length) try { const fw = focusWords(); if (fw.cue) fc = fw.head + '. '; } catch (e) { }
-    blockCard((P.done.length ? 'Next: ' : 'First: ') + b.label, fc + (prevT && prevT.length ? 'Done: made ' + prevT.filter(t => t.made).length + ' of ' + prevT.length + '. ' : '') + (b.warm ? 'You haven\'t played for a while, so an easy start.' : b.easy ? 'A little easier for a few shots, then back to it later.' : 'Set the balls on the X marks.')); }
+    blockCard('Now: ' + b.label, fc + (prevT && prevT.length ? 'Done: made ' + prevT.filter(t => t.made).length + ' of ' + prevT.length + '. ' : '') + (b.warm ? 'You haven\'t played for a while, so an easy start.' : b.easy ? 'A little easier for a few shots, then back to it later.' : 'Set the balls on the X marks.')); }
   else { drillStop(); A.mode = 'coach'; A.sess.mode = 'coach'; CO.plan = null; CO.sig = ''; CO.atStart = null; Object.assign(A.tk.O, { practice: true, autoRack: false, rackNew: false }); b.label = 'Racks with the coach, about ' + b.min + ' min';
     const prevD = P.done[P.done.length - 1], prevT = prevD && prevD.kind === 'drill' ? (A.sess.drillTries || []).slice(prevD.tries0).filter(t => t.id === prevD.id) : null;
-    blockCard('Next: ' + b.label, (prevT && prevT.length ? DRILL.byId(prevD.id).name + ' done: made ' + prevT.filter(t => t.made).length + ' of ' + prevT.length + '. ' : '') + (A.livePlan ? 'Rack the balls and play; the coach plans each shot.' : 'Rack the balls and play; the coach watches.')); }
+    blockCard('Now: ' + b.label, (prevT && prevT.length ? DRILL.byId(prevD.id).name + ' done: made ' + prevT.filter(t => t.made).length + ' of ' + prevT.length + '. ' : '') + (A.livePlan ? 'Rack the balls and play; the coach plans each shot.' : 'Rack the balls and play; the coach watches.')); }
   dbg('plan_block', { kind: b.kind, id: b.id || null, shots: b.shots || null, min: b.min || null, warm: !!b.warm, easy: !!b.easy });
 }
 function planTick() {
@@ -2684,7 +2802,7 @@ function drawBalls(c, S2, F) {
   if (A.topOn) { topBalls(c, items); return; }
   // (owner, Nov 3: no circle round the balls; the number small, on the ball itself, to the side only where balls are
   // bunched; in a drill only its two balls. A ball out of sight or about to be called in keeps a faint dashed outline.)
-  if (A.drill && A.drill.st) { const st = A.drill.st, near = it => [st.O, st.C].some(p => p && Math.hypot(it.tx - p[0], it.ty - p[1]) < 8); for (let i = items.length - 1; i >= 0; i--) if (!near(items[i])) items.splice(i, 1); }
+  if (A.drill && A.drill.st && drillPts(A.drill.st) && !A.drill.inRun) { const ps = drillPts(A.drill.st), near = it => ps.some(p => p && Math.hypot(it.tx - p[0], it.ty - p[1]) < 8); for (let i = items.length - 1; i >= 0; i--) if (!near(items[i])) items.splice(i, 1); }
   if (A.bu && A.bu.lay && !A.bu.finished) { const L = A.bu.lay, ps = [L.O, L.C, L.tball].concat(L.others || []).filter(Boolean), near = it => ps.some(p => Math.hypot(it.tx - p[0], it.ty - p[1]) < 8) || it.b.num === 0; for (let i = items.length - 1; i >= 0; i--) if (!near(items[i])) items.splice(i, 1); }
   c.lineWidth = 1; c.setLineDash([3, 3]); c.globalAlpha = 0.4;
   for (const it of items) if (it.b.state === 'hidden' || it.b.state === 'pending') { c.strokeStyle = it.col; c.beginPath(); c.arc(it.s[0], it.s[1], it.r, 0, Math.PI * 2); c.stroke(); }
@@ -2742,7 +2860,7 @@ function pickBall(n) {
 // (V3.24: on a drill's or the exam's marks the spot is not remembered, only the track dropped: balls are set there again and
 // again. Nov 16 20:57, F4: a stale track of the 3 on its mark was tapped away, the spot remembered as "not a ball", and the
 // 3 set there for the next shots was never seen)
-function onMarks(x, y) { const ps = [].concat(A.drill && A.drill.st ? [A.drill.st.O, A.drill.st.C] : [], A.bu && A.bu.lay ? [A.bu.lay.O, A.bu.lay.C, A.bu.lay.tball] : []).filter(Boolean); return ps.some(p => Math.hypot(p[0] - x, p[1] - y) < 6); }
+function onMarks(x, y) { const ps = [].concat(A.drill && A.drill.st ? drillPts(A.drill.st) || [] : [], A.bu && A.bu.lay ? [A.bu.lay.O, A.bu.lay.C, A.bu.lay.tball] : []).filter(Boolean); return ps.some(p => Math.hypot(p[0] - x, p[1] - y) < 6); }
 $('#pickNot').onclick = () => { const k = A.pick, b = A.tk.S.tracks.find(t => t.key === k); closePick(); if (b) { saveTap(b, 'not', b.num); const was = JSON.stringify(A.tk.S.shallow), nAt = A.tk.S.notAt.length, mark = onMarks(b.x, b.y); A.tk.notBall(k); if (mark && A.tk.S.notAt.length > nAt) A.tk.S.notAt.length = nAt; const learnt = JSON.stringify(A.tk.S.shallow) !== was; if (learnt) shallowSave(); dbg('tap_not', { key: k, shallow: learnt ? A.tk.S.shallow : undefined, mark: mark || undefined }); toast(learnt ? 'Removed: a ball lying in the pocket. Remembered for this pocket' : 'Removed: not a ball'); } };
 $('#pickPocket').onclick = () => { const k = A.pick; closePick(); A.tk.inPocket(k); dbg('tap_pocketed', { key: k }); toast('Marked as in a pocket'); };
 $('#pickCancel').onclick = closePick;

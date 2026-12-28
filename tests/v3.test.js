@@ -89,6 +89,17 @@ async function run(rot, viewport, sway, strokeTest) {
         const t = A.sess.drillTries.find(x => x.n === 950); return { made: t && t.made, tag: document.querySelector('#drillTag').textContent }; });
       assert.strictEqual(early.made, true); assert.match(early.tag, /shot 2 of 3 · step 2 of 5/);
       const dr = await page.evaluate(() => { const A = window.__v3.A; return [A.drill.st.O, A.drill.st.C].every(p => p[0] > 0 && p[1] > 0 && p[0] < A.P.L && p[1] < A.P.W); }); assert.ok(dr);
+      // V4.9: a book drill (the draw ladder: in, and the cue ball in its ring) and a runout (three balls, shot by shot)
+      const bk = await page.evaluate(() => { const A = window.__v3.A, out = {}; drillStart('drawlad', 0); const st = A.drill.st; out.marks = st.marks.length; out.zone = !!st.zone;
+        drillScore({ n: 960, before: [{ key: 1, num: 0, x: st.C[0], y: st.C[1] }, { key: 2, num: 3, x: st.O[0], y: st.O[1] }], made: [{ key: 2, num: 3, pocket: st.pocket }], after: [{ key: 1, num: 0, x: st.zone.c[0], y: st.zone.c[1] }], scratch: false }, st);
+        out.t1 = A.sess.drillTries.find(x => x.n === 960);
+        drillStart('threeball', 0); const s3 = A.drill.st, b = n => [{ key: 99, num: 0, x: 10, y: 10 }].concat(s3.marks.slice(0, n).map((m, i) => ({ key: i + 1, num: i + 1, x: m.p[0], y: m.p[1] })));
+        A.drill.inRun = { S: null, made: 0 };
+        runScore({ n: 961, cueKey: 99, firstNum: 1, before: b(3), made: [{ key: 1, num: 1 }], after: [] }, s3); out.mid = document.querySelector('#drillTag').textContent;
+        runScore({ n: 962, cueKey: 99, firstNum: 2, before: b(2), made: [], after: [] }, s3); out.t2 = A.sess.drillTries.find(x => x.n === 962); out.after = document.querySelector('#drillTag').textContent;
+        out.errs = DBG.ev.filter(e => e.k === 'error').map(e => e.m); return out; });
+      assert.strictEqual(bk.t1 && bk.t1.made, true, JSON.stringify(bk)); assert.ok(bk.marks === 2 && bk.zone);
+      assert.match(bk.mid, /Keep going: 1 in/); assert.deepStrictEqual({ made: bk.t2.made, run: bk.t2.run }, { made: false, run: 1 }); assert.match(bk.after, /try 2 of 2/); assert.deepStrictEqual(bk.errs, []);
       await page.click('#menuBtn'); await page.click('[data-act=drill_stop]'); assert.ok(await page.isHidden('#drillTag'));
       // V3.23: BU Exam I runs on practice rules; F1 is scored as soon as the ball is in (the cue ball still rolling); a late
       // call's guessed pocket is not "wrong pocket" (Nov 16 20:10); F2's marks are free across the rail
@@ -129,7 +140,7 @@ test('V3 coaching test: the plan for the balls at rest, drawn without errors', {
     await page.goto(srv.url + '/index.html'); await page.waitForFunction(() => window.crossOriginIsolated === true && window.__v3, null, { timeout: 30000 });
     // V4.0: the home screen's Drills and Your stroke sheets: the drills, the BU Exam and the three stroke tests, each with what
     // it found so far; picked there, they start once the table is found (runPending)
-    await page.click('#drillsBtn'); assert.ok(await page.isVisible('#hsheet [data-drill=cut]')); await page.click('#hsheet [data-act=bu_menu]'); assert.ok(await page.isVisible('#hsheet [data-bu=all]')); await page.click('#hsheet [data-act=close]');
+    await page.click('#drillsBtn'); await page.click('#hsheet details.dcat summary'); assert.ok(await page.isVisible('#hsheet [data-drill=cut]')); await page.click('#hsheet [data-act=bu_menu]'); assert.ok(await page.isVisible('#hsheet [data-bu=all]')); await page.click('#hsheet [data-act=close]'); // (V4.9: drills by kind, potting first)
     await page.evaluate(() => { document.querySelector('details.more').open = true; }); // (V4.8: under More)
     await page.click('#strokeBtn'); assert.strictEqual(await page.locator('#hsheet [data-st]').count(), 3); assert.match(await page.textContent('#hsheet'), /Not done yet/); await page.click('#hsheet [data-act=close]'); assert.ok(await page.isHidden('#hsheet'));
     await page.evaluate(() => { window.__v3.A.livePlan = true; }); // (V4.7.1: the live plan is a choice; this test checks it)

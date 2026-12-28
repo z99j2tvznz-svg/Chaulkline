@@ -353,7 +353,7 @@ function coachReview(s) {
     '<div class="row" style="margin-top:8px">' + (rv.sim ? '<button class="btn" data-cv="watch">Watch the coach\'s shot</button>' : '') + '<button class="btn" data-cv="setup">Set it up</button>' + (c.flag ? '' : '<button class="btn" data-q="flag">Flag for simulation review</button>') + '</div><div class="lbl" id="cvSetup" hidden></div>' +
     (said ? '<div class="lbl" style="margin-top:6px">' + said + '</div>' : '') + ask + words;
   el.hidden = false;
-  const log = (q, k, extra) => { dbg(q === 'flag' ? 'coach_flag' : 'coach_feedback', Object.assign({ n: s.n, sid: RV.sess.sid, q, k, An: c.An, plan: c.plan && c.plan.A, made: c.madeA, pocket: c.pocketA, tried: c.tried || null, mark: mk && mk.k, cueAt: c.cueAt }, extra || {})); try { dbgPersist(); save(); } catch (e) { } coachReview(s); };
+  const log = (q, k, extra) => { dbg(q === 'flag' ? 'coach_flag' : 'coach_feedback', Object.assign({ n: s.n, sid: RV.sess.sid, q, ans: k, An: c.An, plan: c.plan && c.plan.A, made: c.madeA, pocket: c.pocketA, tried: c.tried || null, mark: mk && mk.k, cueAt: c.cueAt }, extra || {})); try { dbgPersist(); save(); } catch (e) { } coachReview(s); };
   for (const b of el.querySelectorAll('[data-q]')) b.onclick = () => {
     const q = b.dataset.q, k = b.dataset.k;
     if (k === 'other') { const m = el.querySelector('[data-more="' + q + '"]'); if (m) m.hidden = false; return; }
@@ -475,12 +475,12 @@ function profSave(sess) { if (!sess || !sess.shots || sess.shots.filter(s => !s.
 // home screen with its progress, and in the review against tonight.
 const FOCUS_KEY = KEY + '.focus';
 const FOCUS = {
-  thin: { name: 'Missing on the thin side', cue: 'Aim a touch fuller: pick the spot on the ball and stay on it through the stroke.', w: 1, drill: 'cut', what: 'misses on the thin side' },
-  thick: { name: 'Missing on the thick side', cue: 'Aim a touch thinner: trust the cut angle.', w: 1, drill: 'cut', what: 'misses on the thick side' },
-  shape: { name: 'Leaving yourself a hard next shot', cue: 'Before you get down, pick the spot for the next ball and the speed that gets there.', w: 0.6, drill: 'stop', what: 'made balls that left a hard next shot' },
-  choice: { name: 'Shot choice', cue: 'Before each shot, look for the one that leaves the next ball easy, not only the pot.', w: 0.5, drill: null, what: 'shots where the coach saw a clearly better one' },
-  hard: { name: 'Speed running long', cue: 'Play the position a touch softer than feels right.', w: 0.6, drill: 'stop', what: 'cue balls that ran past the plan' },
-  soft: { name: 'Speed coming up short', cue: 'A little more stroke: let the cue go through.', w: 0.6, drill: 'stop', what: 'cue balls that came up short' }
+  thin: { name: 'Missing on the thin side', cue: 'Aim a touch fuller: pick the spot on the ball and stay on it through the stroke.', w: 1, grp: 'pot', drill: 'cut', what: 'misses on the thin side' },
+  thick: { name: 'Missing on the thick side', cue: 'Aim a touch thinner: trust the cut angle.', w: 1, grp: 'pot', drill: 'cut', what: 'misses on the thick side' },
+  shape: { name: 'Leaving yourself a hard next shot', cue: 'Before you get down, pick the spot for the next ball and the speed that gets there.', w: 0.6, grp: 'pos', drill: 'stop', what: 'made balls that left a hard next shot' },
+  choice: { name: 'Shot choice', cue: 'Before each shot, look for the one that leaves the next ball easy, not only the pot.', w: 0.5, grp: 'run', drill: null, what: 'shots where the coach saw a clearly better one' },
+  hard: { name: 'Speed running long', cue: 'Play the position a touch softer than feels right.', w: 0.6, grp: 'speed', drill: 'stop', what: 'cue balls that ran past the plan' },
+  soft: { name: 'Speed coming up short', cue: 'A little more stroke: let the cue go through.', w: 0.6, grp: 'speed', drill: 'stop', what: 'cue balls that came up short' }
 };
 function focusGet() { try { const f = JSON.parse(localStorage.getItem(FOCUS_KEY) || 'null'); return f && typeof f === 'object' ? Object.assign({ k: null, hist: [], done: [] }, f) : { k: null, hist: [], done: [] }; } catch (e) { return { k: null, hist: [], done: [] }; } }
 function focusPut(f) { try { localStorage.setItem(FOCUS_KEY, JSON.stringify(f)); } catch (e) { } }
@@ -503,7 +503,7 @@ function focusStep(me) {
     if (b) { f.k = b.k; f.base = b.x.r; f.since = me.t0; f.hist = []; ev = Object.assign(ev || {}, { picked: b.k }); }
   }
   f.ev = ev ? Object.assign({ sid: me.sid }, ev) : f.ev && f.ev.sid === me.sid ? f.ev : null; focusPut(f);
-  try { if (typeof dbg === 'function') dbg('focus', { k: f.k, base: f.base, hist: f.hist.length, ev }); } catch (e) { } return f;
+  try { if (typeof dbg === 'function') dbg('focus', { focus: f.k, base: f.base, hist: f.hist.length, ev }); } catch (e) { } return f;
 }
 const oneIn = r => r <= 0 ? 'never' : '1 in ' + Math.max(1, Math.round(1 / r));
 // the focus in words: for the home screen (where it stands) and for the review (tonight against where it started)
@@ -513,7 +513,7 @@ function focusWords(sess) {
   const h = f.hist, tonight = sess ? h.find(x => x.sid === (sess.sid || sess.t0)) : null, tr = tonight && tonight.v[1] ? tonight.v[0] / tonight.v[1] : null;
   const prog = h.length ? 'Session ' + (h.length + (sess && tonight ? 0 : 1)) + ' on it.' : 'New this session.';
   const line = F.what[0].toUpperCase() + F.what.slice(1) + ': ' + oneIn(f.base) + ' when it started' + (tr != null ? ', ' + oneIn(tr) + ' tonight' + (tr <= 0.67 * f.base ? ' (better)' : tr >= 1.3 * f.base ? ' (more than usual)' : '') : '') + '.';
-  return { head: 'Working on: ' + F.name, line: line + ' ' + prog, cue: F.cue, k: f.k, drill: F.drill, ev: f.ev };
+  return { head: 'Working on: ' + F.name, line: line + ' ' + prog, cue: F.cue, k: f.k, drill: F.drill, grp: F.grp, ev: f.ev };
 }
 const med = a => { if (!a.length) return null; const b = a.slice().sort((x, y) => x - y), m = b.length >> 1; return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2; };
 const spread = a => { if (a.length < 4) return null; const l = a.map(Math.log), m = med(l); return med(l.map(x => Math.abs(x - m))); };

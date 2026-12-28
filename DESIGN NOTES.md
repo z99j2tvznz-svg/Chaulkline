@@ -2643,3 +2643,44 @@ not the leave; the review should show only shots that need coaching; tracking de
 - Play screen: the bar has only Done; Reject plan gone; New rack moved into Menu (racks are found by themselves). The
   cue finder runs only when the live plan is on.
 - Session screen: shots first; racks, stroke and balls-by-cut under "More numbers"; "Your game" folded.
+
+## V4.9.0 (Dec 28): the drill book, Coach me's four starting choices, a ball gone off a rail; fixes from Dec 27 19:52
+
+- The drill book (src/v3/drills.js, `book`): 69 well-known drills (Bob Jewett's progressive practice and Equal Offense, Dr.
+  Dave Alciatore's drill pages, Bert Kinister's Mighty X, Allen Hopkins' Q Skills, and the common pool-room drills) in one
+  data format, beside the four older drills, which keep their own code. A level gives object balls (o) and the cue ball (c,
+  or none: ball in hand) in diamonds as seen, the pocket (pk), or the cue ball worked out from a cut angle and a distance
+  (cut, k); a bank's aim is the pocket's mirror in the rail (bank); combinations and caroms (combo, carom: the 90° rule) are
+  worked out from the target's ghost. Targets: z for the cue ball, oz for the object ball, as a ring (at, r), a box, a
+  place relative to the contact point (back: draw along the cue line, fwd: follow along the ball's line, tan: along the
+  tangent line, tu: both), or close to where the object ball stops (ob). via: a rail the cue ball must reach (checked on
+  the shot's cue ball path). Kinds: pot, z (cue ball alone), kick (target first, or potted), safe (target first, the balls
+  where they should be), run / rot (marked balls, any order / lowest first), free / freerot (no marks, what is on the table).
+- Every level of every book drill was checked offline with the physics model (simulate): a stroke exists that does it
+  (pots in the right pocket and finishes in the target). The cue ball is placed so the player never stands within two
+  diamonds of the phone (the near rail's middle); it comes in closer before it gives that up. Three levels that failed
+  either check were changed (a frozen combination 2.4 diamonds out, a 50° frozen-rail cut and the long bank into the
+  near side).
+- Scoring: `DRILL.score` hands book drills to gscore (made, pocketed, stopped = cue ball in its target, contact, objectOk).
+  Runouts go shot by shot through `DRILL.runStep` (app.js runScore): on while one of the drill's balls goes in, over on a
+  miss, a scratch, or in rotation the lowest ball not hit first; one try per run, recorded with how many went in. While a
+  run is on, Ready is not needed (the balls are off their marks) and the marks are not drawn; it is set at the shot's end,
+  so a quick next shot is not taken for setting up. Two tries per step for runouts (RUN_PER), three for the rest.
+- In a Coach me plan a drill block that reaches its top step stays there until the coach moves on (before, the drill
+  stopped and the block waited for tries that could not come).
+- Coach me with a time picked: the coach picks tonight's group (coachGroup: the focus's group, else the family being
+  built that is furthest behind, else the group not worked on for longest, KEY.dlast) and offers four of its drills (not
+  played for longest first, filled from the near category when the group is small). He picks one; the plan is his pick,
+  then the group's other drills mixed with one drill from each other group, racks between. Block cards say "Now:", and the
+  drill's line has no step count in a plan.
+- Families: a drill counts toward the family it trains by its fam (stun, draw, follow, bank, safety); position, speed,
+  potting and runouts count toward every family being built, as the cut drills did.
+- A ball against a cushion that goes in (Dec 27 19:52, the 4 at shot 56): the bare-cloth check samples a disc round the
+  ball's middle, which next to the far cushion is mostly the cushion's face and the dark band of its shadow (the
+  navy-ball rule rejects that band), so it never came back bare and the ball stayed on the table and in the coach's plans
+  for six shots. Within 2.2 in of a cushion the spot is now compared with the same rail 4.5 and 8 in either side (cloth.js
+  railRefs, sameAs; places with another ball near are skipped): bare when nearly every pixel matches one of them. On the
+  19:52 pictures: the 4 reads present before shot 56 and gone from shot 57 on; the 8 on the same rail reads present
+  throughout. Not tied to the look rate.
+- Planner: a route under four points had no point 3 and the plan stopped with an error (19:52, twice). Debug events whose
+  payload had a field k were logged under that name (focus, fam_state, fam_split, coach_feedback): the fields are renamed.

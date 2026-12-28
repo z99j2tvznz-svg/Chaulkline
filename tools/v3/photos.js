@@ -5,7 +5,7 @@
 //   prints the score with the check on the pictures; --write stores the per-picture cloth maps in the fixture
 const fs = require('fs'), path = require('path'), { execFileSync } = require('child_process');
 const { makeCam, makeP } = require(path.join(__dirname, '../../src/core.js'));
-const { tableDims, tableCornersFor, sampleCloth } = require(path.join(__dirname, '../../src/vision.js')), { bareCloth } = require(path.join(__dirname, '../../src/v3/cloth.js'));
+const { tableDims, tableCornersFor, sampleCloth } = require(path.join(__dirname, '../../src/vision.js')), { bareCloth, railRefs, sameAs } = require(path.join(__dirname, '../../src/v3/cloth.js'));
 const LENS0 = 0.86; // the lens before V3.0.10 (the debug header has it from then on)
 global.D2R = global.D2R || Math.PI / 180; // vision.js uses core.js's global in the page
 function loadPhotos(dir) {
@@ -37,7 +37,13 @@ function emptyFromPhotos(dir, d) {
     const img = f && ph[f]; if (!img) return () => null;
     const k = img.width / W;
     if (!(f in cloth)) cloth[f] = sampleCloth(img, h.quad.map(p => [p[0] * k, p[1] * k]));
-    return (x, y) => { const p = cam.proj(x, y, P.R); return bareCloth(img, p[0] * k, p[1] * k, cam.ballRad(x, y, P.R, P.R) * k, cloth[f]); };
+    return (x, y) => {
+      const p = cam.proj(x, y, P.R), r = cam.ballRad(x, y, P.R, P.R) * k;
+      // next to a cushion: the same rail either side (the replay has no ball list here, so every reference place is used)
+      const refs = railRefs(x, y, P, () => false);
+      if (refs) return sameAs(img, p[0] * k, p[1] * k, r, refs.map(([a, b]) => { const q = cam.proj(a, b, P.R); return [q[0] * k, q[1] * k, cam.ballRad(a, b, P.R, P.R) * k]; }));
+      return bareCloth(img, p[0] * k, p[1] * k, r, cloth[f]);
+    };
   };
 }
 // The same check, done once per picture on a 1-inch grid over the table and kept in the fixture ("cloth"), so the tests

@@ -8,7 +8,7 @@ const view = (x, y) => [x * dia, y * dia];
 const shot = (st, o = {}) => ({ before: [{ key: 1, num: 0, x: st.C[0], y: st.C[1] }, { key: 2, num: 3, x: st.O[0] + (o.off || 0), y: st.O[1] }], made: o.made === false ? [] : [{ key: 2, num: 3, pocket: o.pocket != null ? o.pocket : st.pocket }], after: [{ num: 0, x: (o.cueEnd || st.G)[0], y: (o.cueEnd || st.G)[1] }], scratch: !!o.scratch });
 
 test('every level of every drill sets out on the table, as cut as it says', () => {
-  for (const d of DRILL.LIST) d.levels.forEach((v, l) => {
+  for (const d of DRILL.LIST.filter(d => !d.lv)) d.levels.forEach((v, l) => {
     const st = DRILL.setup(d.id, l, P, view), on = p => p && p[0] >= P.R && p[1] >= P.R && p[0] <= P.L - P.R && p[1] <= P.W - P.R; // (the thin cut's ball is meant to sit almost against the rail)
     assert.ok(on(st.O) && on(st.C), d.id + ' ' + l + ' ' + JSON.stringify(st));
     const r = DRILL.score(st, shot(st), P); assert.ok(r.scored && r.made, d.id + ' ' + l);
@@ -42,7 +42,8 @@ test('progressive: up a level on a make, down on a miss, within the drill', () =
 
 test('no drill is shot from where the phone stands (owner, Nov 3: the phone behind the near rail at the middle)', () => {
   for (const d of DRILL.LIST) d.levels.forEach((v, l) => {
-    const st = DRILL.setup(d.id, l, P, view), u = [st.G[0] - st.C[0], st.G[1] - st.C[1]], n = Math.hypot(...u);
+    const st = DRILL.setup(d.id, l, P, view); if (!st.C || !st.G) return; // (ball in hand, or the cue ball alone: he picks where)
+    const u = [st.G[0] - st.C[0], st.G[1] - st.C[1]], n = Math.hypot(...u);
     // back along the cue from the cue ball to where it leaves the table: where the player stands
     let p = st.C.slice(); while (p[0] > 0 && p[1] > 0 && p[0] < P.L && p[1] < P.W) p = [p[0] - u[0] / n, p[1] - u[1] / n];
     const fromPhone = Math.hypot(p[0] - P.L / 2, p[1]) / dia;

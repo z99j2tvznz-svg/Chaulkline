@@ -315,6 +315,10 @@
     {
       "when": "Dec 27 18:55",
       "why": "Coach me on V4.7.1, 42 shots, sent for the review drawing; tracking not scored."
+    },
+    {
+      "when": "Dec 27 19:52",
+      "why": "Coach me on V4.8.0 (30 min plan), 62 shots; tracking not scored. The 4 went in off the far rail at shot 56 and was never found gone (fixed in V4.9.0)."
     }
   ],
   "measuring": "V3.4.0"

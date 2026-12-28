@@ -98,7 +98,7 @@ a.go { color: inherit; text-decoration: none; }
 #tipLine { position: fixed; left: 50%; top: 42%; transform: translate(-50%, -50%); width: min(86vw, 520px); padding: 16px 18px; border-radius: 18px; font: 500 16px/1.45 var(--f); text-align: center; z-index: 28; pointer-events: none; }
 #tipLine b { color: var(--accent); font-size: 13px; letter-spacing: .06em; text-transform: uppercase; }
 #drillTag { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 18px); transform: translateX(-50%); padding: 6px 14px; font: 600 14px var(--f); z-index: 29; pointer-events: none; max-width: 92vw; text-align: center; line-height: 1.35; }
-.dlist { display: flex; flex-direction: column; gap: 6px; margin: 6px 0; } .dlist .btn { flex-direction: column; align-items: flex-start; text-align: left; padding: 8px 12px; } .dlist small { color: var(--muted); font-weight: 400; font-size: 12px; }
+.dlist { display: flex; flex-direction: column; gap: 6px; margin: 6px 0; } .dcat { border: 1px solid rgba(244,241,232,.12); border-radius: 10px; padding: 4px 8px; } .dcat > summary { cursor: pointer; padding: 6px 2px; list-style: none; } .dcat > summary small { color: var(--muted); font-weight: 400; } .dcat[open] { display: flex; flex-direction: column; gap: 6px; padding-bottom: 8px; } .dlist .btn { flex-direction: column; align-items: flex-start; text-align: left; padding: 8px 12px; } .dlist small { color: var(--muted); font-weight: 400; font-size: 12px; }
 #histCuts h3, #sumShots h3, #sumDrills h3 { font: 600 13px var(--f); color: var(--muted); margin: 10px 0 4px; } #histCuts h3:first-child, #sumShots h3:first-child, #sumDrills h3:first-child { margin-top: 0; }
 .brow { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 5px 0; font-size: 14px; } .brow b { font-weight: 600; }
 .brow i { grid-column: 1 / -1; height: 6px; border-radius: 3px; background: var(--glass2); overflow: hidden; } .brow u { display: block; height: 100%; background: var(--accent); }
@@ -212,6 +212,14 @@ details.card > .card { margin-top: 10px; padding: 10px 0 0; background: none; bo
       <div class="lbl" style="margin:12px 0 8px">Table size</div><div class="seg" id="segFt"></div>
       <div class="lbl" style="margin:12px 0 8px">Ball finder runs on</div><div class="seg" id="segEng"></div><div class="lbl" id="engHint" style="margin-top:8px"></div>
     </details>
+    <div class="card glass"><h2>New in V4.9: the drill book, and you pick where the coach starts</h2><ul>
+      <li>Drills now holds 69 more of the well-known drills, by kind: potting, cue ball control and speed, position, banks and kicks, safeties, and runouts. Each one is set out on X marks and scored by itself, like the cut ladder. Some have a green ring or box: that is where the cue ball has to finish (orange: the object ball).</li>
+      <li>Runouts (Line-up, L drill, Mighty X, three-ball, rotation patterns, playing the ghost and others) keep going shot after shot until you miss; the score is how many you ran.</li>
+      <li>Coach me with a time picked now says what it wants to work on tonight and offers four drills for it. Pick one to start; after that the coach chooses each block and only tells you the one you are on.</li>
+      <li>A ball that goes in off a rail (Dec 27 19:52, the 4 along the far rail) is now found gone: before, the cushion's shadow behind it looked like a ball and kept it on the table, and in the coach's plans, for six shots.</li>
+      <li>Two layouts in that session stopped the coach's plan with an error; both plan now.</li>
+    </ul></div>
+    <details class="card glass"><summary><h2 style="display:inline">Earlier versions</h2></summary>
     <div class="card glass"><h2>New in V4.8: a cleaner app, and a coach with one thing for you</h2><ul>
       <li>The coach picks one thing for you to work on once it has seen enough of your shots, and keeps it for a few sessions. It is at the top of the home screen with how it is going, said once when you start, and checked in the review. When it fades, the coach says so and picks the next one.</li>
       <li>A new home screen: Coach me first, Track a rack and Drills beside it, the rest under More and Settings.</li>
@@ -220,7 +228,6 @@ details.card > .card { margin-top: 10px; padding: 10px 0 0; background: none; bo
       <li>With the coach only watching, a made ball with other position than the coach would have played is your own plan, not a mis-hit, and is judged by the next shot it left.</li>
       <li>A ball seen going in late (Dec 27 18:27, the 5) no longer leaves the next shot judged against a plan with that ball still on the table. Side-pocket banks that come in nearly along the rail are no longer offered, and a ball just beside your cue line no longer rules out draw.</li>
     </ul></div>
-    <details class="card glass"><summary><h2 style="display:inline">Earlier versions</h2></summary>
     <div class="card glass"><h2>New in V4.7.1: the coach watches</h2><ul>
       <li>Coach me watches you play by default and coaches in the review afterwards. If you want its plan before every shot, pick "Show its plan" under "While you play".</li>
       <li>In a timed session the top view stays on through the drills, with the X marks drawn on it. When a block ends, a card in the middle of the screen says how the drill went and what comes next.</li>
