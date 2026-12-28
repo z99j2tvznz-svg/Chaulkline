@@ -48,3 +48,9 @@ test('a bank or kick is judged on what a miss leaves too (two-way)', () => {
   const r = COACH.plan([{ n: 0, x: 10, y: 30 }, { n: 1, x: 40, y: 6 }, { n: 7, x: 25, y: 18 }, { n: 8, x: 32, y: 12 }, { n: 9, x: 60, y: 30 }], P);
   assert.ok(r.path && (r.path.shot === 'pot' || r.path.missOpp != null || r.path.shot === 'safety'), JSON.stringify(r.path && { s: r.path.shot, m: r.path.missOpp }));
 });
+test('a ball behind the cue ball still allows a little draw with the cue raised: no rolling forward behind a blocker (Dec 28 17:21, shot 1)', () => {
+  // the 3 seven inches behind the cue ball; rolling on puts the cue ball behind the 4 with no shot at the 2
+  const b = [[4, 50.3, 9.8], [5, 16.4, 5.1], [1, 49.8, 20.6], [6, 62.5, 29.8], [2, 4.9, 9.1], [9, 10.4, 32.8], [0, 42.1, 26.9], [7, 38.6, 4.7], [8, 74.8, 12.3], [3, 35.4, 30.6]].map(a => ({ n: a[0], x: a[1], y: a[2] }));
+  const r = COACH.plan(b, P, { rollDec: 3.42 });
+  assert.ok(r.path.next >= 0.5 && COACH.gradeAt(r, r.path.p[0], r.path.p[1]) !== 'blocked', JSON.stringify({ next: r.path.next, end: r.path.p, name: r.path.stroke.name }));
+});

@@ -2592,3 +2592,20 @@ not the leave; the review should show only shots that need coaching; tracking de
   10 sessions; numbers count up on the live screen only.
 - Tips while starting: from families and the profile; general tips only with no data. Status line: head only in every
   mode, plus the plan's current block.
+
+## V4.7.1 (Dec 28): the coach watches; top view through drill blocks; draw with a ball behind the cue ball
+- Sessions Dec 27 17:16 (1-hour plan) and 17:21 (Coach me, 24 shots), both V4.7.0, no errors.
+- Coach me watches by default (A.livePlan false, saved; home "While you play": Just watch me / Show its plan).
+  coachQuiet() = coach mode and no live plan: no plan drawn, no after-shot words; the plan is still made in the
+  background for the review, families, tempo and the session plan.
+- 17:16: the plan's drill block ran in drill mode (top view was coach-only), then the rack block switched A.mode to coach
+  and the top view appeared mid-session. topNow now also covers A.plan with A.drill; drawTop draws drawDrill under the
+  top camera. A new block is shown in #tipLine for 8 s (blockCard) with the last drill's made/tries.
+- 17:21 shot 1: the 3 sat 7.5 in behind the cue ball, 1.5 in to the side; the jack rule (b < 0 or power > 2 skipped)
+  left only rolls, and a speed miss drifts them behind the 4 (next 0.3). Jack now allows up to 1 tip of draw at power
+  <= 3, with the elevation cost floored at 0.6 for jacked strokes. Plan: stun-draw, ends in the green, next 0.65.
+  Exam case added. Replay of 117 pot layouts (13:35, 15:47, 15:59, 17:21): unchanged within Monte Carlo noise.
+  A prefilter diversity change was tried and dropped (it broke the family-weight and hanger-stroke tests; no gain).
+- Review: when the coach's own plan leaves next < 0.45 and he played another shot, the shot is marked fine and the line
+  says the coach found no easy position either, instead of naming its plan as the better one.
+- Test: the coaching test waits for the after-shot words (said 2.3 s after the shot; the read-back can be sooner).

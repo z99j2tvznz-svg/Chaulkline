@@ -172,7 +172,7 @@ details.card > .card { margin-top: 10px; padding: 10px 0 0; background: none; bo
     <button class="btn primary" id="updBtn" hidden></button>
     <div class="sect">At the table</div>
     <div class="go glass gox"><button class="gobtn" id="goBtn"><b>Play a rack</b><small>Made balls, scratches, the first ball hit and runs, called by themselves; a new rack is found by itself.</small><i>›</i></button><div class="seg" id="segGame"></div></div>
-    <div class="go glass gox"><button class="gobtn" id="coachBtn"><b>Coach me</b><small>Set out a few balls, the 9 always on, and run them in order. Before each shot: the pocket, the stroke in your own tips and speed, why, and where the cue ball should go. After it: a few words on the pot, the speed and the shape. The coach learns your touch as you play.</small><i>›</i></button><div class="lbl">Your level (Fargo, about); the coaching plays one level up</div><div class="seg" id="segFargo"></div><div class="lbl" style="margin-top:10px">Coaching</div><div class="lbl" style="margin-top:8px">How much time have you got?</div><div class="seg" id="segCoachTime"></div><div class="lbl" id="coachTimeHint" style="margin-top:6px"></div><div id="segViewWrap"><div class="lbl" style="margin-top:10px">Show</div><div class="seg" id="segView"></div></div></div>
+    <div class="go glass gox"><button class="gobtn" id="coachBtn"><b>Coach me</b><small>Set out a few balls, the 9 always on, and run them in order. Before each shot: the pocket, the stroke in your own tips and speed, why, and where the cue ball should go. After it: a few words on the pot, the speed and the shape. The coach learns your touch as you play.</small><i>›</i></button><div class="lbl">Your level (Fargo, about); the coaching plays one level up</div><div class="seg" id="segFargo"></div><div class="lbl" style="margin-top:10px">Coaching</div><div class="lbl" style="margin-top:8px">While you play</div><div class="seg" id="segLivePlan"></div><div class="lbl" style="margin-top:8px">How much time have you got?</div><div class="seg" id="segCoachTime"></div><div class="lbl" id="coachTimeHint" style="margin-top:6px"></div><div id="segViewWrap"><div class="lbl" style="margin-top:10px">Show</div><div class="seg" id="segView"></div></div></div>
     <button class="go glass" id="pracBtn"><b>Practice</b><small>Set balls where you like and shoot. Moving or picking up balls is fine; tries of the same shot are put together.</small><i>›</i></button>
     <button class="go glass" id="drillsBtn"><b>Drills</b><small>Pick a drill or the BU Exam here; the balls go on X marks on the cloth and every shot is scored by itself.</small><i>›</i></button>
     <div class="sect">Set up</div>
@@ -187,6 +187,13 @@ details.card > .card { margin-top: 10px; padding: 10px 0 0; background: none; bo
       <div class="lbl" style="margin:10px 0 8px">Table size</div><div class="seg" id="segFt"></div>
       <div class="lbl" style="margin:12px 0 8px">Ball finder runs on</div><div class="seg" id="segEng"></div><div class="lbl" id="engHint" style="margin-top:8px"></div>
     </details>
+    <div class="card glass"><h2>New in V4.7.1: the coach watches</h2><ul>
+      <li>Coach me watches you play by default and coaches in the review afterwards. If you want its plan before every shot, pick "Show its plan" under "While you play".</li>
+      <li>In a timed session the top view stays on through the drills, with the X marks drawn on it. When a block ends, a card in the middle of the screen says how the drill went and what comes next.</li>
+      <li>Cue raised over a ball behind the cue ball: the coach now allows a little draw (Dec 27 17:21, shot 1: it could only roll forward, behind the 4).</li>
+      <li>When the coach's own plan leaves a hard next shot, the review says so, and no longer marks your way as the worse choice.</li>
+    </ul></div>
+    <details class="card glass"><summary><h2 style="display:inline">Earlier versions</h2></summary>
     <div class="card glass"><h2>New in V4.7: one coach that learns your shots</h2><ul>
       <li>One Coach me. Its plan before each shot is the shot a strong player would play, and the review after the session coaches the shots that need it. The two styles are gone.</li>
       <li>How much time have you got? Pick 30 minutes, an hour or two hours under Coach me, and the coach builds the session: drills for what you are working on, then racks to test it in play, in the order it thinks best today. A warm-up first if you haven't played for a while. No block is longer than about 15 minutes, the next one starts by itself, and it keeps going past your time if you do. "Just play" is racks with the coach.</li>
@@ -197,7 +204,6 @@ details.card > .card { margin-top: 10px; padding: 10px 0 0; background: none; bo
       <li>While the camera starts and the table is found: a tip from your own game.</li>
       <li>A cleaner play screen everywhere (no tracking numbers). The session screen leads with your balls in, your personal bests, days in a row, how you did against last time, and a bar for each of your last sessions.</li>
     </ul></div>
-    <details class="card glass"><summary><h2 style="display:inline">Earlier versions</h2></summary>
     <div class="card glass"><h2>New in V4.6: your game, and three ways in</h2><ul>
       <li>Three ways to use Chalkline. Just track my game: Play a rack. In Coach me: Show me how a pro plays it (the coach's plan before every shot, as before), or Make me better (you just play; afterwards the review coaches the shots that need it).</li>
       <li>Your game: after each coached session the review keeps a profile across your sessions. Whether the cue ball tends to go further or shorter than you mean, which stroke lands least where you mean it (draw, follow, stun...), and which side you miss on. It needs a few sessions before it says anything.</li>

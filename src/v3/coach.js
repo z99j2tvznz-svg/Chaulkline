@@ -270,7 +270,7 @@ function coachFactory(sim) {
       // (V4.4, owner Dec 27 23:10: low right across the whole table is a 600 player's shot, not a 300's: side spin costs more
       // the further the cue ball goes to the ball (squirt and swerve grow with distance), and a raised cue over a cushion makes
       // low, side and speed much harder; DIFF_K already makes hard strokes cost a weaker player more)
-      const elev = c => { const d = c.rb != null ? c.rb : (c.rb = railBack(c.ang)); return Math.max(0, Math.min(1, (4 - d) / 3)); };
+      const elev = c => { const d = c.rb != null ? c.rb : (c.rb = railBack(c.ang)); return Math.max(c.jk ? 0.6 : 0, Math.min(1, (4 - d) / 3)); };
       const diff = c => { const dl = c.s && c.s.dl ? c.s.dl : 30, e = elev(c), tk = Math.abs(Math.round(c.a / TIP));
         return (1 + DIFF_K * (0.18 * tk * (0.6 + dl / 45) + 1.2 * Math.max(0, Math.abs(c.b) - 0.25) + 0.12 * Math.max(0, c.p - 2) + e * (4 * Math.max(0, -c.b) + 0.35 * tk + 0.15 * Math.max(0, c.p - 2)))) * (KIND_D[c.kind] || 1); };
       const rails = pts => { let n = 0, on = false; for (const p of pts) { const at = p[0] < R + 0.25 || p[0] > L - R - 0.25 || p[1] < R + 0.25 || p[1] > W - R - 0.25; if (at && !on) n++; on = at; } return n; };
@@ -360,11 +360,14 @@ function coachFactory(sim) {
         for (const p of TRY) for (const a of SIDES) {
           let da0 = null;
           for (const b of TIPS) {
-            if (jack && (b < 0 || p > 2)) continue; // (cue raised: no draw, medium at most)
+            // (cue raised over a ball behind: V4.7.1, Dec 28 17:21 shot 1, the 3 seven inches behind the cue ball ruled out every
+            // draw, so the only plans rolled forward into the 4. Players do draw over a ball with a raised bridge; it is harder,
+            // so it is allowed up to 1 tip at medium-hard and costed as a raised cue (elev); before, no draw and medium at most)
+            if (jack && (b < -1.01 * TIPV || p > 3)) continue;
             if (rb0 < 1.6 && (b < -0.05 || Math.abs(a) > TIP + 1e-6 || p > 3)) continue; // (V4.4: frozen on a cushion, the same)
             if (wasted(MPH[p] * 17.6, b)) continue;
             if (p === 5 && Math.abs(b) < 1.5 * TIPV) continue; // (very hard only for a real draw or follow: two tips or more)
-            for (const da of da0 == null ? [0, 0.5, -0.5, 1, -1, 1.5, -1.5] : [da0, da0 + 0.5, da0 - 0.5]) { const r = runAll(ang0 + da * D2R, MPH[p] * 17.6, a, b, ini); if (potted(r)) { da0 = da; direct.push({ kind: 'pot', o, s, ang: ang0 + da * D2R, da: da * D2R, p, a, b, r, init: ini, tight, v0: nextQ(r) * railF(r) * (tight.length ? 0.9 : 1), rf: railF(r) * (tight.length ? 0.9 : 1) }); break; } }
+            for (const da of da0 == null ? [0, 0.5, -0.5, 1, -1, 1.5, -1.5] : [da0, da0 + 0.5, da0 - 0.5]) { const r = runAll(ang0 + da * D2R, MPH[p] * 17.6, a, b, ini); if (potted(r)) { da0 = da; direct.push({ kind: 'pot', o, s, ang: ang0 + da * D2R, da: da * D2R, p, a, b, r, init: ini, tight, jk: jack, v0: nextQ(r) * railF(r) * (tight.length ? 0.9 : 1), rf: railF(r) * (tight.length ? 0.9 : 1) }); break; } }
           }
         }
       }

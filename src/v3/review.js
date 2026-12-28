@@ -274,7 +274,7 @@ function coachReview(s) {
   const rating = pot ? (pot[0].toUpperCase() + pot.slice(1)) + ' pot' + (pos ? ', ' + pos + ' position' : '') + (rv.missOpp != null && c.shot !== 'pot' ? (rv.missOpp < 0.3 ? '; a miss leaves little' : rv.missOpp > 0.6 ? '; a miss sells out' : '') : '') : '';
   // what the player did, against the plan
   const alt = c.otherPocket != null && rv.alts ? rv.alts.find(a => a.pocket === c.otherPocket && a.kind === 'pot') : null, top = rv.alts && rv.alts[0];
-  const cmp = alt && top && top.value > 0 ? (alt.value >= 0.9 * top.value ? 'The coach rates your shot about as good as its own.' : alt.value >= 0.7 * top.value ? 'The coach rates your shot a little below its own.' : 'The coach rates your shot clearly below its own.') : '';
+  const poorAll = c.tried === 'other' && rv.B != null && rv.next != null && rv.next < 0.45, cmp = poorAll ? 'The coach found no easy position on this one either: its own plan leaves a hard shot on the ' + rv.B + '.' : alt && top && top.value > 0 ? (alt.value >= 0.9 * top.value ? 'The coach rates your shot about as good as its own.' : alt.value >= 0.7 * top.value ? 'The coach rates your shot a little below its own.' : 'The coach rates your shot clearly below its own.') : '';
   const did = c.tried === 'plan' ? 'You played the coach\'s shot' : c.tried === 'other' ? 'You played another shot' + (c.otherPocket != null ? ' (the ' + pn(c.otherPocket) + ')' : '') : '';
   const again = c.retryOf ? 'Set up again from shot ' + c.retryOf.n + ' of an earlier session. ' : '';
   const you = c.madeA ? 'Made the ' + c.An + ' in the ' + pn(c.pocketA) : 'The ' + c.An + ' missed';
@@ -303,8 +303,8 @@ function coachReview(s) {
     // V4.7 (owner, Dec 28 00:30: "the coach sees what I did and then can interpret what I was trying to do, even if it didn't
     // work ... this is the right thinking, or it's the wrong thinking because"): the idea and the hit judged apart, and his
     // record on that kind of shot
-    (() => { const ok = c.tried === 'plan' || (alt && top && alt.value >= 0.9 * top.value), mid = !ok && alt && top && alt.value >= 0.7 * top.value;
-      const idea = c.tried === 'plan' ? 'the coach\'s own' : c.tried === 'other' ? (alt ? (ok ? 'about as good as the coach\'s' : mid ? 'a little below the coach\'s' : 'clearly below the coach\'s') : 'one the coach had not weighed') : null;
+    (() => { const ok = c.tried === 'plan' || poorAll || (alt && top && alt.value >= 0.9 * top.value), mid = !ok && alt && top && alt.value >= 0.7 * top.value;
+      const idea = c.tried === 'plan' ? 'the coach\'s own' : poorAll && c.tried === 'other' ? 'a fair choice: nothing here leaves an easy next shot' : c.tried === 'other' ? (alt ? (ok ? 'about as good as the coach\'s' : mid ? 'a little below the coach\'s' : 'clearly below the coach\'s') : 'one the coach had not weighed') : null;
       const cut = c.fit && c.fit.cut, shape = c.landed === 'green' || c.landed === 'yellow';
       const hit = !c.madeA ? (cut === 'overcut' ? 'missed on the thin side' : cut === 'undercut' ? 'missed on the thick side' : 'missed') : c.tried === 'plan' ? (shape ? 'made, with the position as planned' : tw && tw !== 'Good speed' ? 'made, ' + tw.toLowerCase() : 'made, position lost') : 'made';
       const good = c.madeA && (c.tried !== 'plan' || shape), so = !idea ? '' : ok && !good ? 'Right thinking; the hit let it down.' : ok && good ? 'Right thinking, and it came off.' : good ? 'It worked, but the thinking is worth a look: ' + (mid ? 'the coach\'s way was a little more forgiving.' : 'the coach\'s way was clearly more forgiving.') : 'Both the idea and the hit are worth a look.';
@@ -357,6 +357,9 @@ function coachWatch(s, ft) {
 // rest on the coach's own scores, so they only flag clear gaps (85% of its best), not close calls.
 function coachMark(s) {
   const c = s.coach; if (!c || !c.rv || s.notShot) return null; const rv = c.rv, al = rv.alts || [], top = al[0], shape = c.landed === 'green' || c.landed === 'yellow';
+  // (V4.7.1, owner Dec 28 17:37: "it said I should have played it that way" of a plan that left him behind the 4: when the
+  // coach's own leave is poor, it has nothing clearly better to offer and says so instead of marking his way)
+  if (c.tried === 'other' && rv.next != null && rv.next < 0.45 && rv.B != null) return { k: 'ok', hardAll: true };
   if (c.tried === 'other') {
     const a = c.otherPocket != null ? al.find(x => x.pocket === c.otherPocket && x.kind === 'pot') : null;
     if (a && top && a.value >= 0.85 * top.value) return { k: c.madeA && shape && a.make < 0.65 ? 'star' : 'ok' };

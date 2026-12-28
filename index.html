@@ -179,7 +179,7 @@ details.card > .card { margin-top: 10px; padding: 10px 0 0; background: none; bo
     <button class="btn primary" id="updBtn" hidden></button>
     <div class="sect">At the table</div>
     <div class="go glass gox"><button class="gobtn" id="goBtn"><b>Play a rack</b><small>Made balls, scratches, the first ball hit and runs, called by themselves; a new rack is found by itself.</small><i>›</i></button><div class="seg" id="segGame"></div></div>
-    <div class="go glass gox"><button class="gobtn" id="coachBtn"><b>Coach me</b><small>Set out a few balls, the 9 always on, and run them in order. Before each shot: the pocket, the stroke in your own tips and speed, why, and where the cue ball should go. After it: a few words on the pot, the speed and the shape. The coach learns your touch as you play.</small><i>›</i></button><div class="lbl">Your level (Fargo, about); the coaching plays one level up</div><div class="seg" id="segFargo"></div><div class="lbl" style="margin-top:10px">Coaching</div><div class="lbl" style="margin-top:8px">How much time have you got?</div><div class="seg" id="segCoachTime"></div><div class="lbl" id="coachTimeHint" style="margin-top:6px"></div><div id="segViewWrap"><div class="lbl" style="margin-top:10px">Show</div><div class="seg" id="segView"></div></div></div>
+    <div class="go glass gox"><button class="gobtn" id="coachBtn"><b>Coach me</b><small>Set out a few balls, the 9 always on, and run them in order. Before each shot: the pocket, the stroke in your own tips and speed, why, and where the cue ball should go. After it: a few words on the pot, the speed and the shape. The coach learns your touch as you play.</small><i>›</i></button><div class="lbl">Your level (Fargo, about); the coaching plays one level up</div><div class="seg" id="segFargo"></div><div class="lbl" style="margin-top:10px">Coaching</div><div class="lbl" style="margin-top:8px">While you play</div><div class="seg" id="segLivePlan"></div><div class="lbl" style="margin-top:8px">How much time have you got?</div><div class="seg" id="segCoachTime"></div><div class="lbl" id="coachTimeHint" style="margin-top:6px"></div><div id="segViewWrap"><div class="lbl" style="margin-top:10px">Show</div><div class="seg" id="segView"></div></div></div>
     <button class="go glass" id="pracBtn"><b>Practice</b><small>Set balls where you like and shoot. Moving or picking up balls is fine; tries of the same shot are put together.</small><i>›</i></button>
     <button class="go glass" id="drillsBtn"><b>Drills</b><small>Pick a drill or the BU Exam here; the balls go on X marks on the cloth and every shot is scored by itself.</small><i>›</i></button>
     <div class="sect">Set up</div>
@@ -194,6 +194,13 @@ details.card > .card { margin-top: 10px; padding: 10px 0 0; background: none; bo
       <div class="lbl" style="margin:10px 0 8px">Table size</div><div class="seg" id="segFt"></div>
       <div class="lbl" style="margin:12px 0 8px">Ball finder runs on</div><div class="seg" id="segEng"></div><div class="lbl" id="engHint" style="margin-top:8px"></div>
     </details>
+    <div class="card glass"><h2>New in V4.7.1: the coach watches</h2><ul>
+      <li>Coach me watches you play by default and coaches in the review afterwards. If you want its plan before every shot, pick "Show its plan" under "While you play".</li>
+      <li>In a timed session the top view stays on through the drills, with the X marks drawn on it. When a block ends, a card in the middle of the screen says how the drill went and what comes next.</li>
+      <li>Cue raised over a ball behind the cue ball: the coach now allows a little draw (Dec 27 17:21, shot 1: it could only roll forward, behind the 4).</li>
+      <li>When the coach's own plan leaves a hard next shot, the review says so, and no longer marks your way as the worse choice.</li>
+    </ul></div>
+    <details class="card glass"><summary><h2 style="display:inline">Earlier versions</h2></summary>
     <div class="card glass"><h2>New in V4.7: one coach that learns your shots</h2><ul>
       <li>One Coach me. Its plan before each shot is the shot a strong player would play, and the review after the session coaches the shots that need it. The two styles are gone.</li>
       <li>How much time have you got? Pick 30 minutes, an hour or two hours under Coach me, and the coach builds the session: drills for what you are working on, then racks to test it in play, in the order it thinks best today. A warm-up first if you haven't played for a while. No block is longer than about 15 minutes, the next one starts by itself, and it keeps going past your time if you do. "Just play" is racks with the coach.</li>
@@ -204,7 +211,6 @@ details.card > .card { margin-top: 10px; padding: 10px 0 0; background: none; bo
       <li>While the camera starts and the table is found: a tip from your own game.</li>
       <li>A cleaner play screen everywhere (no tracking numbers). The session screen leads with your balls in, your personal bests, days in a row, how you did against last time, and a bar for each of your last sessions.</li>
     </ul></div>
-    <details class="card glass"><summary><h2 style="display:inline">Earlier versions</h2></summary>
     <div class="card glass"><h2>New in V4.6: your game, and three ways in</h2><ul>
       <li>Three ways to use Chalkline. Just track my game: Play a rack. In Coach me: Show me how a pro plays it (the coach's plan before every shot, as before), or Make me better (you just play; afterwards the review coaches the shots that need it).</li>
       <li>Your game: after each coached session the review keeps a profile across your sessions. Whether the cue ball tends to go further or shorter than you mean, which stroke lands least where you mean it (draw, follow, stun...), and which side you miss on. It needs a few sessions before it says anything.</li>
@@ -3861,7 +3867,7 @@ function coachFactory(sim) {
       // (V4.4, owner Dec 27 23:10: low right across the whole table is a 600 player's shot, not a 300's: side spin costs more
       // the further the cue ball goes to the ball (squirt and swerve grow with distance), and a raised cue over a cushion makes
       // low, side and speed much harder; DIFF_K already makes hard strokes cost a weaker player more)
-      const elev = c => { const d = c.rb != null ? c.rb : (c.rb = railBack(c.ang)); return Math.max(0, Math.min(1, (4 - d) / 3)); };
+      const elev = c => { const d = c.rb != null ? c.rb : (c.rb = railBack(c.ang)); return Math.max(c.jk ? 0.6 : 0, Math.min(1, (4 - d) / 3)); };
       const diff = c => { const dl = c.s && c.s.dl ? c.s.dl : 30, e = elev(c), tk = Math.abs(Math.round(c.a / TIP));
         return (1 + DIFF_K * (0.18 * tk * (0.6 + dl / 45) + 1.2 * Math.max(0, Math.abs(c.b) - 0.25) + 0.12 * Math.max(0, c.p - 2) + e * (4 * Math.max(0, -c.b) + 0.35 * tk + 0.15 * Math.max(0, c.p - 2)))) * (KIND_D[c.kind] || 1); };
       const rails = pts => { let n = 0, on = false; for (const p of pts) { const at = p[0] < R + 0.25 || p[0] > L - R - 0.25 || p[1] < R + 0.25 || p[1] > W - R - 0.25; if (at && !on) n++; on = at; } return n; };
@@ -3951,11 +3957,14 @@ function coachFactory(sim) {
         for (const p of TRY) for (const a of SIDES) {
           let da0 = null;
           for (const b of TIPS) {
-            if (jack && (b < 0 || p > 2)) continue; // (cue raised: no draw, medium at most)
+            // (cue raised over a ball behind: V4.7.1, Dec 28 17:21 shot 1, the 3 seven inches behind the cue ball ruled out every
+            // draw, so the only plans rolled forward into the 4. Players do draw over a ball with a raised bridge; it is harder,
+            // so it is allowed up to 1 tip at medium-hard and costed as a raised cue (elev); before, no draw and medium at most)
+            if (jack && (b < -1.01 * TIPV || p > 3)) continue;
             if (rb0 < 1.6 && (b < -0.05 || Math.abs(a) > TIP + 1e-6 || p > 3)) continue; // (V4.4: frozen on a cushion, the same)
             if (wasted(MPH[p] * 17.6, b)) continue;
             if (p === 5 && Math.abs(b) < 1.5 * TIPV) continue; // (very hard only for a real draw or follow: two tips or more)
-            for (const da of da0 == null ? [0, 0.5, -0.5, 1, -1, 1.5, -1.5] : [da0, da0 + 0.5, da0 - 0.5]) { const r = runAll(ang0 + da * D2R, MPH[p] * 17.6, a, b, ini); if (potted(r)) { da0 = da; direct.push({ kind: 'pot', o, s, ang: ang0 + da * D2R, da: da * D2R, p, a, b, r, init: ini, tight, v0: nextQ(r) * railF(r) * (tight.length ? 0.9 : 1), rf: railF(r) * (tight.length ? 0.9 : 1) }); break; } }
+            for (const da of da0 == null ? [0, 0.5, -0.5, 1, -1, 1.5, -1.5] : [da0, da0 + 0.5, da0 - 0.5]) { const r = runAll(ang0 + da * D2R, MPH[p] * 17.6, a, b, ini); if (potted(r)) { da0 = da; direct.push({ kind: 'pot', o, s, ang: ang0 + da * D2R, da: da * D2R, p, a, b, r, init: ini, tight, jk: jack, v0: nextQ(r) * railF(r) * (tight.length ? 0.9 : 1), rf: railF(r) * (tight.length ? 0.9 : 1) }); break; } }
           }
         }
       }
@@ -4568,7 +4577,7 @@ const COACH = coachFactory(typeof simulate !== 'undefined' ? simulate : typeof m
 // Watch: find the table, then every look runs the ball finder on the table strip, maps the balls to table inches and
 // hands them to the tracker (src/track.js), which keeps each ball's name and calls the shots. The screen shows what the
 // tracker knows; a tap on a ball renames it. Everything is written to the debug log for Save debug.
-const VERSION = 'V4.7.0';
+const VERSION = 'V4.7.1';
 const $ = s => document.querySelector(s);
 const KEY = 'chalkline.v3', BASE = new URL('./', location.href).href;
 const BALLCOL = ['#f4f1e8', '#e8c11d', '#2a52c9', '#d03a2f', '#6a3fa0', '#e8782a', '#1f8a4c', '#8c2433', '#16181b', '#e8c11d', '#2a52c9', '#d03a2f', '#6a3fa0', '#e8782a', '#1f8a4c', '#8c2433'];
@@ -4628,8 +4637,8 @@ const numName = n => n === 0 ? 'cue ball' : n == null ? 'unknown ball' : n + ' b
 // ---------- settings and the last session ----------
 // eng27: V3.27 makes the graphics chip the default once (the finder's run is now set up once and replayed, which stops
 // the build-up that made Safari close the page); a crash there still switches back to the processor, and that sticks
-function save() { try { localStorage.setItem(KEY, JSON.stringify({ ft: A.ft, lastSess: A.lastSess, engine: A.engine, game: A.game, view: A.view, coachTime: A.coachTime || 0, eng27: true })); } catch (e) { } }
-try { const d = JSON.parse(localStorage.getItem(KEY) || 'null'); if (d) { if ([7, 8, 9].includes(d.ft)) A.ft = d.ft; A.lastSess = d.lastSess || null; if (d.engine === 'gpu') A.engine = 'gpu'; if (d.game === 8) A.game = 8; if (d.view === 'top') A.view = 'top'; if ([0, 30, 60, 120].includes(d.coachTime)) A.coachTime = d.coachTime; }
+function save() { try { localStorage.setItem(KEY, JSON.stringify({ ft: A.ft, lastSess: A.lastSess, engine: A.engine, game: A.game, view: A.view, coachTime: A.coachTime || 0, livePlan: !!A.livePlan, eng27: true })); } catch (e) { } }
+try { const d = JSON.parse(localStorage.getItem(KEY) || 'null'); if (d) { if ([7, 8, 9].includes(d.ft)) A.ft = d.ft; A.lastSess = d.lastSess || null; if (d.engine === 'gpu') A.engine = 'gpu'; if (d.game === 8) A.game = 8; if (d.view === 'top') A.view = 'top'; if ([0, 30, 60, 120].includes(d.coachTime)) A.coachTime = d.coachTime; if (d.livePlan === true) A.livePlan = true; }
   if ((!d || !d.eng27) && navigator.gpu) A.engine = 'gpu'; } catch (e) { }
 // ---------- crash notes: a few words in the phone's storage after every step, so if Safari closes the page we know where ----------
 // (V3.0 on the owner's iPhone: Safari closed the page seconds after the ball finder started on the graphics chip; the same
@@ -4732,7 +4741,10 @@ function renderHome() {
   // (V4.1, owner Dec 27 20:15: a clean top view of the table for coaching, chosen here before play, no button during it)
   // (V4.7, owner Dec 28 00:42-00:49: "I've got an hour ... the coach builds that hour session"): how much time, picked here
   const sct = $('#segCoachTime'); if (sct) { sct.innerHTML = ''; for (const [v, l] of [[0, 'Just play'], [30, '30 min'], [60, '1 hour'], [120, '2 hours']]) { const b = document.createElement('button'); b.textContent = l; b.className = (A.coachTime || 0) === v ? 'on' : ''; b.onclick = () => { A.coachTime = v; save(); renderHome(); }; sct.appendChild(b); }
-    const h = $('#coachTimeHint'); if (h) h.textContent = A.coachTime ? 'The coach builds the session: drills for what you are working on and racks to test it in play, in the order it thinks is best for you today. It keeps going if you do.' : 'Racks with the coach: its plan before each shot, and the review after.'; }
+    // (V4.7.1, owner Dec 28 17:36: "instead of just watching me play": the coach watches and coaches in the review; the plan
+    // before each shot only if he turns it on)
+    const slp = $('#segLivePlan'); if (slp) { slp.innerHTML = ''; for (const [v, l] of [[false, 'Just watch me'], [true, 'Show its plan']]) { const b = document.createElement('button'); b.textContent = l; b.className = !!A.livePlan === v ? 'on' : ''; b.onclick = () => { A.livePlan = v; save(); renderHome(); }; slp.appendChild(b); } }
+    const h = $('#coachTimeHint'); if (h) h.textContent = A.coachTime ? 'The coach builds the session: drills for what you are working on and racks to test it in play, in the order it thinks is best for you today. It keeps going if you do.' : 'Racks with the coach watching; the review after.'; }
   const sv = $('#segView'); if (sv) { sv.innerHTML = ''; for (const [v, l] of [['cam', 'Camera picture'], ['top', 'Top view']]) { const b = document.createElement('button'); b.textContent = l; b.className = (A.view || 'cam') === v ? 'on' : ''; b.onclick = () => { A.view = v; save(); renderHome(); }; sv.appendChild(b); } }
   const sg = $('#segGame'); if (sg) { sg.innerHTML = ''; for (const g of [9, 8]) { const b = document.createElement('button'); b.textContent = g + '-ball'; b.className = g === (A.game || 9) ? 'on' : ''; b.onclick = () => { A.game = g; save(); renderHome(); }; sg.appendChild(b); } }
   const gb = $('#goBtn small'); if (gb) gb.textContent = (A.game === 8 ? '8-ball, all fifteen balls: made balls, scratches, runs; the rack is over when the 8 goes in or only the cue ball is left.' : '9-ball: made balls, scratches, the first ball hit, runs; the rack is done by itself when only the cue ball is left.');
@@ -6334,7 +6346,7 @@ function drawLoop() {
   if ((A.phase === 'run' || A.phase === 'load') && A.cam) { drawDrill(c, S2); drawBU(c, S2); drawTC(c, S2); }
   if (A.pathClearAt && performance.now() > A.pathClearAt) { PATH.clear(); A.pathClearAt = null; }
   if (A.phase !== 'run' || !A.tk || !A.cam) { topPage(false); return; }
-  const topNow = A.mode === 'coach' && A.view === 'top' && !A.stest; topPage(topNow);
+  const topNow = A.view === 'top' && !A.stest && (A.mode === 'coach' || !!(A.plan && A.drill)); topPage(topNow); // (V4.7.1: the top view stays through the plan's drill blocks)
   if (topNow) { drawTop(c, F); return; }
   if (A.mode === 'coach') drawCoach(c, S2, F);
   drawBalls(c, S2, F);
@@ -6400,7 +6412,7 @@ function drawTop(c, F) {
     c.fillStyle = '#3d7bd9'; c.beginPath(); c.arc(p0[0], p0[1], Math.max(2, 0.3 * s), 0, Math.PI * 2); c.fill(); c.restore();
   }
   A.cam = T; A.topOn = true;
-  try { drawCoach(c, S2, F2); drawBalls(c, S2, F2); } finally { A.cam = cam; A.topOn = false; }
+  try { if (A.drill) drawDrill(c, S2); drawCoach(c, S2, F2); drawBalls(c, S2, F2); } finally { A.cam = cam; A.topOn = false; }
 }
 // the stroke in the top view: the ball and the lines under it, in a column beside the table (wrapped to its width)
 function coachStrokeCol(c, Bx, st, n, pa) {
@@ -6622,7 +6634,7 @@ function touchWord(q) { return q == null ? null : q >= 1.6 ? 'Way too hard' : q 
 // review, then you only get the 2D table view ... the balls on the table, and you get the result"): in Coaching review the
 // coach plans every shot in the background and shows nothing during play; after the session each shot is reviewed
 // (V4.7, owner Dec 28 00:34: one coach, not modes: the plan before each shot, and the review after; the quiet style is gone)
-const coachQuiet = () => false;
+const coachQuiet = () => A.mode === 'coach' && !A.livePlan; // (V4.7.1: the coach watches by default; the live plan is a choice on the home screen)
 function coachSay(c) {
   if (!c || A.mode !== 'coach' || A.stest || c.shot === 'safety' || coachQuiet()) return;
   const cut = c.fit && c.fit.cut, q = c.compare ? c.compare.travel : null, tw = c.madeA || cut ? touchWord(q) : null;
@@ -7002,6 +7014,10 @@ function tipsMine() {
 }
 function tipShow() { const el = $('#tipLine'); if (!el) return; const m = tipsMine(), all = m.length ? m : TIPS_GEN; el.innerHTML = '<b>' + (m.length ? 'From your game' : 'Tip') + '</b><br>' + all[Math.floor(Math.random() * all.length)]; el.hidden = false; dbg('tip', { mine: !!m.length }); }
 function tipHide() { const el = $('#tipLine'); if (el) el.hidden = true; }
+// (V4.7.1, owner Dec 28 17:36: the change from the cut drill to racks came unannounced as far as he could tell, a toast he
+// missed): the next block in the middle of the screen for 8 s
+let blockT = 0;
+function blockCard(head, text) { const el = $('#tipLine'); if (!el) return; el.innerHTML = '<b>' + head + '</b><br>' + text; el.hidden = false; clearTimeout(blockT); blockT = setTimeout(() => { el.hidden = true; }, 8000); }
 
 // ---------- the coach's session plan (V4.7, owner Dec 28 00:42-00:50) ----------
 // "I've got an hour ... the coach builds that hour session": a queue of blocks, each 15 minutes or less (nobody wants an
@@ -7036,9 +7052,11 @@ function planNext() {
   if (b.kind === 'drill') { const dd = DRILL.byId(b.id), lv = drlv()[b.id] || 0; const round = dd.rounds ? (b.round != null ? b.round : Math.min(dd.rounds.length - 1, lv)) : 0;
     drillStart(b.id, round); if (!dd.rounds && A.drill) { A.drill.level = Math.min(Math.max(0, dd.levels.length - 3), b.level != null ? b.level : lv); drillSetup(); }
     A.sess.mode = 'coach'; b.label = (b.warm ? 'Warm-up: ' : '') + dd.name + ', ' + b.shots + ' shots';
-    toast((P.done.length ? 'Next: ' : 'First: ') + b.label + '. ' + (b.warm ? 'You haven\'t played for a while, so an easy start.' : b.easy ? 'A little easier for a few shots, then on.' : 'Set the balls on the X marks.'), 7000); }
+    const prevD = P.done[P.done.length - 1], prevT = prevD && prevD.kind === 'drill' ? (A.sess.drillTries || []).slice(prevD.tries0).filter(t => t.id === prevD.id) : null;
+    blockCard((P.done.length ? 'Next: ' : 'First: ') + b.label, (prevT && prevT.length ? 'Done: made ' + prevT.filter(t => t.made).length + ' of ' + prevT.length + '. ' : '') + (b.warm ? 'You haven\'t played for a while, so an easy start.' : b.easy ? 'A little easier for a few shots, then back to it later.' : 'Set the balls on the X marks.')); }
   else { drillStop(); A.mode = 'coach'; A.sess.mode = 'coach'; CO.plan = null; CO.sig = ''; CO.atStart = null; Object.assign(A.tk.O, { practice: true, autoRack: false, rackNew: false }); b.label = 'Racks with the coach, about ' + b.min + ' min';
-    toast('Next: ' + b.label + '. Rack them up; the coach plans each shot.', 7000); }
+    const prevD = P.done[P.done.length - 1], prevT = prevD && prevD.kind === 'drill' ? (A.sess.drillTries || []).slice(prevD.tries0).filter(t => t.id === prevD.id) : null;
+    blockCard('Next: ' + b.label, (prevT && prevT.length ? DRILL.byId(prevD.id).name + ' done: made ' + prevT.filter(t => t.made).length + ' of ' + prevT.length + '. ' : '') + (A.livePlan ? 'Rack the balls and play; the coach plans each shot.' : 'Rack the balls and play; the coach watches.')); }
   dbg('plan_block', { kind: b.kind, id: b.id || null, shots: b.shots || null, min: b.min || null, warm: !!b.warm, easy: !!b.easy });
 }
 function planTick() {
@@ -7704,7 +7722,7 @@ function coachReview(s) {
   const rating = pot ? (pot[0].toUpperCase() + pot.slice(1)) + ' pot' + (pos ? ', ' + pos + ' position' : '') + (rv.missOpp != null && c.shot !== 'pot' ? (rv.missOpp < 0.3 ? '; a miss leaves little' : rv.missOpp > 0.6 ? '; a miss sells out' : '') : '') : '';
   // what the player did, against the plan
   const alt = c.otherPocket != null && rv.alts ? rv.alts.find(a => a.pocket === c.otherPocket && a.kind === 'pot') : null, top = rv.alts && rv.alts[0];
-  const cmp = alt && top && top.value > 0 ? (alt.value >= 0.9 * top.value ? 'The coach rates your shot about as good as its own.' : alt.value >= 0.7 * top.value ? 'The coach rates your shot a little below its own.' : 'The coach rates your shot clearly below its own.') : '';
+  const poorAll = c.tried === 'other' && rv.B != null && rv.next != null && rv.next < 0.45, cmp = poorAll ? 'The coach found no easy position on this one either: its own plan leaves a hard shot on the ' + rv.B + '.' : alt && top && top.value > 0 ? (alt.value >= 0.9 * top.value ? 'The coach rates your shot about as good as its own.' : alt.value >= 0.7 * top.value ? 'The coach rates your shot a little below its own.' : 'The coach rates your shot clearly below its own.') : '';
   const did = c.tried === 'plan' ? 'You played the coach\'s shot' : c.tried === 'other' ? 'You played another shot' + (c.otherPocket != null ? ' (the ' + pn(c.otherPocket) + ')' : '') : '';
   const again = c.retryOf ? 'Set up again from shot ' + c.retryOf.n + ' of an earlier session. ' : '';
   const you = c.madeA ? 'Made the ' + c.An + ' in the ' + pn(c.pocketA) : 'The ' + c.An + ' missed';
@@ -7733,8 +7751,8 @@ function coachReview(s) {
     // V4.7 (owner, Dec 28 00:30: "the coach sees what I did and then can interpret what I was trying to do, even if it didn't
     // work ... this is the right thinking, or it's the wrong thinking because"): the idea and the hit judged apart, and his
     // record on that kind of shot
-    (() => { const ok = c.tried === 'plan' || (alt && top && alt.value >= 0.9 * top.value), mid = !ok && alt && top && alt.value >= 0.7 * top.value;
-      const idea = c.tried === 'plan' ? 'the coach\'s own' : c.tried === 'other' ? (alt ? (ok ? 'about as good as the coach\'s' : mid ? 'a little below the coach\'s' : 'clearly below the coach\'s') : 'one the coach had not weighed') : null;
+    (() => { const ok = c.tried === 'plan' || poorAll || (alt && top && alt.value >= 0.9 * top.value), mid = !ok && alt && top && alt.value >= 0.7 * top.value;
+      const idea = c.tried === 'plan' ? 'the coach\'s own' : poorAll && c.tried === 'other' ? 'a fair choice: nothing here leaves an easy next shot' : c.tried === 'other' ? (alt ? (ok ? 'about as good as the coach\'s' : mid ? 'a little below the coach\'s' : 'clearly below the coach\'s') : 'one the coach had not weighed') : null;
       const cut = c.fit && c.fit.cut, shape = c.landed === 'green' || c.landed === 'yellow';
       const hit = !c.madeA ? (cut === 'overcut' ? 'missed on the thin side' : cut === 'undercut' ? 'missed on the thick side' : 'missed') : c.tried === 'plan' ? (shape ? 'made, with the position as planned' : tw && tw !== 'Good speed' ? 'made, ' + tw.toLowerCase() : 'made, position lost') : 'made';
       const good = c.madeA && (c.tried !== 'plan' || shape), so = !idea ? '' : ok && !good ? 'Right thinking; the hit let it down.' : ok && good ? 'Right thinking, and it came off.' : good ? 'It worked, but the thinking is worth a look: ' + (mid ? 'the coach\'s way was a little more forgiving.' : 'the coach\'s way was clearly more forgiving.') : 'Both the idea and the hit are worth a look.';
@@ -7787,6 +7805,9 @@ function coachWatch(s, ft) {
 // rest on the coach's own scores, so they only flag clear gaps (85% of its best), not close calls.
 function coachMark(s) {
   const c = s.coach; if (!c || !c.rv || s.notShot) return null; const rv = c.rv, al = rv.alts || [], top = al[0], shape = c.landed === 'green' || c.landed === 'yellow';
+  // (V4.7.1, owner Dec 28 17:37: "it said I should have played it that way" of a plan that left him behind the 4: when the
+  // coach's own leave is poor, it has nothing clearly better to offer and says so instead of marking his way)
+  if (c.tried === 'other' && rv.next != null && rv.next < 0.45 && rv.B != null) return { k: 'ok', hardAll: true };
   if (c.tried === 'other') {
     const a = c.otherPocket != null ? al.find(x => x.pocket === c.otherPocket && x.kind === 'pot') : null;
     if (a && top && a.value >= 0.85 * top.value) return { k: c.madeA && shape && a.make < 0.65 ? 'star' : 'ok' };

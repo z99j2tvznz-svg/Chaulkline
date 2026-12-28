@@ -2,7 +2,7 @@
 // Watch: find the table, then every look runs the ball finder on the table strip, maps the balls to table inches and
 // hands them to the tracker (src/track.js), which keeps each ball's name and calls the shots. The screen shows what the
 // tracker knows; a tap on a ball renames it. Everything is written to the debug log for Save debug.
-const VERSION = 'V4.7.0';
+const VERSION = 'V4.7.1';
 const $ = s => document.querySelector(s);
 const KEY = 'chalkline.v3', BASE = new URL('./', location.href).href;
 const BALLCOL = ['#f4f1e8', '#e8c11d', '#2a52c9', '#d03a2f', '#6a3fa0', '#e8782a', '#1f8a4c', '#8c2433', '#16181b', '#e8c11d', '#2a52c9', '#d03a2f', '#6a3fa0', '#e8782a', '#1f8a4c', '#8c2433'];
@@ -62,8 +62,8 @@ const numName = n => n === 0 ? 'cue ball' : n == null ? 'unknown ball' : n + ' b
 // ---------- settings and the last session ----------
 // eng27: V3.27 makes the graphics chip the default once (the finder's run is now set up once and replayed, which stops
 // the build-up that made Safari close the page); a crash there still switches back to the processor, and that sticks
-function save() { try { localStorage.setItem(KEY, JSON.stringify({ ft: A.ft, lastSess: A.lastSess, engine: A.engine, game: A.game, view: A.view, coachTime: A.coachTime || 0, eng27: true })); } catch (e) { } }
-try { const d = JSON.parse(localStorage.getItem(KEY) || 'null'); if (d) { if ([7, 8, 9].includes(d.ft)) A.ft = d.ft; A.lastSess = d.lastSess || null; if (d.engine === 'gpu') A.engine = 'gpu'; if (d.game === 8) A.game = 8; if (d.view === 'top') A.view = 'top'; if ([0, 30, 60, 120].includes(d.coachTime)) A.coachTime = d.coachTime; }
+function save() { try { localStorage.setItem(KEY, JSON.stringify({ ft: A.ft, lastSess: A.lastSess, engine: A.engine, game: A.game, view: A.view, coachTime: A.coachTime || 0, livePlan: !!A.livePlan, eng27: true })); } catch (e) { } }
+try { const d = JSON.parse(localStorage.getItem(KEY) || 'null'); if (d) { if ([7, 8, 9].includes(d.ft)) A.ft = d.ft; A.lastSess = d.lastSess || null; if (d.engine === 'gpu') A.engine = 'gpu'; if (d.game === 8) A.game = 8; if (d.view === 'top') A.view = 'top'; if ([0, 30, 60, 120].includes(d.coachTime)) A.coachTime = d.coachTime; if (d.livePlan === true) A.livePlan = true; }
   if ((!d || !d.eng27) && navigator.gpu) A.engine = 'gpu'; } catch (e) { }
 // ---------- crash notes: a few words in the phone's storage after every step, so if Safari closes the page we know where ----------
 // (V3.0 on the owner's iPhone: Safari closed the page seconds after the ball finder started on the graphics chip; the same
@@ -166,7 +166,10 @@ function renderHome() {
   // (V4.1, owner Dec 27 20:15: a clean top view of the table for coaching, chosen here before play, no button during it)
   // (V4.7, owner Dec 28 00:42-00:49: "I've got an hour ... the coach builds that hour session"): how much time, picked here
   const sct = $('#segCoachTime'); if (sct) { sct.innerHTML = ''; for (const [v, l] of [[0, 'Just play'], [30, '30 min'], [60, '1 hour'], [120, '2 hours']]) { const b = document.createElement('button'); b.textContent = l; b.className = (A.coachTime || 0) === v ? 'on' : ''; b.onclick = () => { A.coachTime = v; save(); renderHome(); }; sct.appendChild(b); }
-    const h = $('#coachTimeHint'); if (h) h.textContent = A.coachTime ? 'The coach builds the session: drills for what you are working on and racks to test it in play, in the order it thinks is best for you today. It keeps going if you do.' : 'Racks with the coach: its plan before each shot, and the review after.'; }
+    // (V4.7.1, owner Dec 28 17:36: "instead of just watching me play": the coach watches and coaches in the review; the plan
+    // before each shot only if he turns it on)
+    const slp = $('#segLivePlan'); if (slp) { slp.innerHTML = ''; for (const [v, l] of [[false, 'Just watch me'], [true, 'Show its plan']]) { const b = document.createElement('button'); b.textContent = l; b.className = !!A.livePlan === v ? 'on' : ''; b.onclick = () => { A.livePlan = v; save(); renderHome(); }; slp.appendChild(b); } }
+    const h = $('#coachTimeHint'); if (h) h.textContent = A.coachTime ? 'The coach builds the session: drills for what you are working on and racks to test it in play, in the order it thinks is best for you today. It keeps going if you do.' : 'Racks with the coach watching; the review after.'; }
   const sv = $('#segView'); if (sv) { sv.innerHTML = ''; for (const [v, l] of [['cam', 'Camera picture'], ['top', 'Top view']]) { const b = document.createElement('button'); b.textContent = l; b.className = (A.view || 'cam') === v ? 'on' : ''; b.onclick = () => { A.view = v; save(); renderHome(); }; sv.appendChild(b); } }
   const sg = $('#segGame'); if (sg) { sg.innerHTML = ''; for (const g of [9, 8]) { const b = document.createElement('button'); b.textContent = g + '-ball'; b.className = g === (A.game || 9) ? 'on' : ''; b.onclick = () => { A.game = g; save(); renderHome(); }; sg.appendChild(b); } }
   const gb = $('#goBtn small'); if (gb) gb.textContent = (A.game === 8 ? '8-ball, all fifteen balls: made balls, scratches, runs; the rack is over when the 8 goes in or only the cue ball is left.' : '9-ball: made balls, scratches, the first ball hit, runs; the rack is done by itself when only the cue ball is left.');
@@ -1768,7 +1771,7 @@ function drawLoop() {
   if ((A.phase === 'run' || A.phase === 'load') && A.cam) { drawDrill(c, S2); drawBU(c, S2); drawTC(c, S2); }
   if (A.pathClearAt && performance.now() > A.pathClearAt) { PATH.clear(); A.pathClearAt = null; }
   if (A.phase !== 'run' || !A.tk || !A.cam) { topPage(false); return; }
-  const topNow = A.mode === 'coach' && A.view === 'top' && !A.stest; topPage(topNow);
+  const topNow = A.view === 'top' && !A.stest && (A.mode === 'coach' || !!(A.plan && A.drill)); topPage(topNow); // (V4.7.1: the top view stays through the plan's drill blocks)
   if (topNow) { drawTop(c, F); return; }
   if (A.mode === 'coach') drawCoach(c, S2, F);
   drawBalls(c, S2, F);
@@ -1834,7 +1837,7 @@ function drawTop(c, F) {
     c.fillStyle = '#3d7bd9'; c.beginPath(); c.arc(p0[0], p0[1], Math.max(2, 0.3 * s), 0, Math.PI * 2); c.fill(); c.restore();
   }
   A.cam = T; A.topOn = true;
-  try { drawCoach(c, S2, F2); drawBalls(c, S2, F2); } finally { A.cam = cam; A.topOn = false; }
+  try { if (A.drill) drawDrill(c, S2); drawCoach(c, S2, F2); drawBalls(c, S2, F2); } finally { A.cam = cam; A.topOn = false; }
 }
 // the stroke in the top view: the ball and the lines under it, in a column beside the table (wrapped to its width)
 function coachStrokeCol(c, Bx, st, n, pa) {
@@ -2056,7 +2059,7 @@ function touchWord(q) { return q == null ? null : q >= 1.6 ? 'Way too hard' : q 
 // review, then you only get the 2D table view ... the balls on the table, and you get the result"): in Coaching review the
 // coach plans every shot in the background and shows nothing during play; after the session each shot is reviewed
 // (V4.7, owner Dec 28 00:34: one coach, not modes: the plan before each shot, and the review after; the quiet style is gone)
-const coachQuiet = () => false;
+const coachQuiet = () => A.mode === 'coach' && !A.livePlan; // (V4.7.1: the coach watches by default; the live plan is a choice on the home screen)
 function coachSay(c) {
   if (!c || A.mode !== 'coach' || A.stest || c.shot === 'safety' || coachQuiet()) return;
   const cut = c.fit && c.fit.cut, q = c.compare ? c.compare.travel : null, tw = c.madeA || cut ? touchWord(q) : null;
@@ -2436,6 +2439,10 @@ function tipsMine() {
 }
 function tipShow() { const el = $('#tipLine'); if (!el) return; const m = tipsMine(), all = m.length ? m : TIPS_GEN; el.innerHTML = '<b>' + (m.length ? 'From your game' : 'Tip') + '</b><br>' + all[Math.floor(Math.random() * all.length)]; el.hidden = false; dbg('tip', { mine: !!m.length }); }
 function tipHide() { const el = $('#tipLine'); if (el) el.hidden = true; }
+// (V4.7.1, owner Dec 28 17:36: the change from the cut drill to racks came unannounced as far as he could tell, a toast he
+// missed): the next block in the middle of the screen for 8 s
+let blockT = 0;
+function blockCard(head, text) { const el = $('#tipLine'); if (!el) return; el.innerHTML = '<b>' + head + '</b><br>' + text; el.hidden = false; clearTimeout(blockT); blockT = setTimeout(() => { el.hidden = true; }, 8000); }
 
 // ---------- the coach's session plan (V4.7, owner Dec 28 00:42-00:50) ----------
 // "I've got an hour ... the coach builds that hour session": a queue of blocks, each 15 minutes or less (nobody wants an
@@ -2470,9 +2477,11 @@ function planNext() {
   if (b.kind === 'drill') { const dd = DRILL.byId(b.id), lv = drlv()[b.id] || 0; const round = dd.rounds ? (b.round != null ? b.round : Math.min(dd.rounds.length - 1, lv)) : 0;
     drillStart(b.id, round); if (!dd.rounds && A.drill) { A.drill.level = Math.min(Math.max(0, dd.levels.length - 3), b.level != null ? b.level : lv); drillSetup(); }
     A.sess.mode = 'coach'; b.label = (b.warm ? 'Warm-up: ' : '') + dd.name + ', ' + b.shots + ' shots';
-    toast((P.done.length ? 'Next: ' : 'First: ') + b.label + '. ' + (b.warm ? 'You haven\'t played for a while, so an easy start.' : b.easy ? 'A little easier for a few shots, then on.' : 'Set the balls on the X marks.'), 7000); }
+    const prevD = P.done[P.done.length - 1], prevT = prevD && prevD.kind === 'drill' ? (A.sess.drillTries || []).slice(prevD.tries0).filter(t => t.id === prevD.id) : null;
+    blockCard((P.done.length ? 'Next: ' : 'First: ') + b.label, (prevT && prevT.length ? 'Done: made ' + prevT.filter(t => t.made).length + ' of ' + prevT.length + '. ' : '') + (b.warm ? 'You haven\'t played for a while, so an easy start.' : b.easy ? 'A little easier for a few shots, then back to it later.' : 'Set the balls on the X marks.')); }
   else { drillStop(); A.mode = 'coach'; A.sess.mode = 'coach'; CO.plan = null; CO.sig = ''; CO.atStart = null; Object.assign(A.tk.O, { practice: true, autoRack: false, rackNew: false }); b.label = 'Racks with the coach, about ' + b.min + ' min';
-    toast('Next: ' + b.label + '. Rack them up; the coach plans each shot.', 7000); }
+    const prevD = P.done[P.done.length - 1], prevT = prevD && prevD.kind === 'drill' ? (A.sess.drillTries || []).slice(prevD.tries0).filter(t => t.id === prevD.id) : null;
+    blockCard('Next: ' + b.label, (prevT && prevT.length ? DRILL.byId(prevD.id).name + ' done: made ' + prevT.filter(t => t.made).length + ' of ' + prevT.length + '. ' : '') + (A.livePlan ? 'Rack the balls and play; the coach plans each shot.' : 'Rack the balls and play; the coach watches.')); }
   dbg('plan_block', { kind: b.kind, id: b.id || null, shots: b.shots || null, min: b.min || null, warm: !!b.warm, easy: !!b.easy });
 }
 function planTick() {

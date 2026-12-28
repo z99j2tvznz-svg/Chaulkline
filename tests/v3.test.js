@@ -131,6 +131,7 @@ test('V3 coaching test: the plan for the balls at rest, drawn without errors', {
     // it found so far; picked there, they start once the table is found (runPending)
     await page.click('#drillsBtn'); assert.ok(await page.isVisible('#hsheet [data-drill=cut]')); await page.click('#hsheet [data-act=bu_menu]'); assert.ok(await page.isVisible('#hsheet [data-bu=all]')); await page.click('#hsheet [data-act=close]');
     await page.click('#strokeBtn'); assert.strictEqual(await page.locator('#hsheet [data-st]').count(), 3); assert.match(await page.textContent('#hsheet'), /Not done yet/); await page.click('#hsheet [data-act=close]'); assert.ok(await page.isHidden('#hsheet'));
+    await page.evaluate(() => { window.__v3.A.livePlan = true; }); // (V4.7.1: the live plan is a choice; this test checks it)
     await page.click('#coachBtn');
     await page.waitForFunction(() => ['verify', 'load', 'run'].includes(window.__v3.A.phase), null, { timeout: 60000 }); if (await page.evaluate(() => window.__v3.A.phase === 'verify')) await page.click('[data-act=accept]');
     await page.waitForFunction(() => window.__v3.DBG.ev.some(e => e.k === 'coach_plan'), null, { timeout: 250000 });
@@ -161,6 +162,7 @@ test('V3 coaching test: the plan for the balls at rest, drawn without errors', {
     assert.ok(shot && !shot.none, 'a made-up pot: ' + JSON.stringify(shot));
     if (shot) {
       await page.waitForFunction(() => window.__v3.DBG.ev.some(e => e.k === 'coach_fit' && e.n === 99), null, { timeout: 60000 });
+      await page.waitForFunction(() => !document.querySelector('#coachSay').hidden, null, { timeout: 8000 }).catch(() => {}); // (said 2.3 s after the shot ends; the read-back can come back sooner)
       const fit = await page.evaluate(() => ({ e: window.__v3.DBG.ev.filter(e => e.k === 'coach_fit' && e.n === 99).pop(), say: !document.querySelector('#coachSay').hidden, text: document.querySelector('#coachSay').textContent }));
       console.log('coach_fit:', JSON.stringify(fit).slice(0, 500));
       assert.ok(fit.e && !fit.e.error && !fit.e.skip && fit.e.v > 1.1 && fit.e.v < 1.6 && fit.say, JSON.stringify(fit));

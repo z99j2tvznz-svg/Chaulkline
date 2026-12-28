@@ -30,7 +30,7 @@ test('in the page: families push, roll back and return by drills; tempo; tips; h
     page.on('pageerror', e => errors.push(String(e)));
     await page.goto(srv.url + '/index.html'); await page.waitForFunction(() => window.crossOriginIsolated === true && window.__v3, null, { timeout: 30000 });
     // one coach: no style choice; how much time instead
-    assert.strictEqual(await page.locator('#segCoachStyle').count(), 0); assert.strictEqual(await page.locator('#segCoachTime button').count(), 4);
+    assert.strictEqual(await page.locator('#segCoachStyle').count(), 0); assert.strictEqual(await page.locator('#segCoachTime button').count(), 4); assert.strictEqual(await page.locator('#segLivePlan button.on').textContent(), 'Just watch me');
     const fam = await page.evaluate(() => {
       localStorage.removeItem(KEY + '.fam'); const out = {};
       for (let i = 0; i < 12; i++) famAdd('stun', i % 3 === 0, false, 'game'); out.a = famGet().f.stun.st; // 4 of 12: building
